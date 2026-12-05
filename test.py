@@ -31,6 +31,11 @@ UNIT = r'''() => {
  eq('stable fitid', B.toOFX(t, {}).match(/<FITID>.*/g), ids);
  eq('escaped', ofx.includes('A &amp; &lt;B&gt;'), true);
  eq('amt', ofx.includes('<TRNAMT>-0.05'), true);
+ const memos = p => (B.toOFX([{date:'2026-01-01',cents:1,payee:p[0],memo:p[1]}], {}).match(/<MEMO>.*/g) || []);
+ eq('no repeat', memos(['Salary','']), []);
+ eq('memo only', memos(['Shop','ref 1']), ['<MEMO>ref 1']);
+ eq('no payee', memos(['','ref 1']), []);
+ eq('long payee kept', memos(['x'.repeat(40),'']), ['<MEMO>' + 'x'.repeat(40)]);
  eq('cc', B.toOFX(t, {type:'CREDITCARD'}).includes('<CCSTMTRS>'), true);
  eq('qif', B.toQIF(t.slice(0,1), 'CHECKING'), '!Type:Bank\r\nD01/31/2026\r\nT-0.05\r\nPA & <B>\r\n^\r\n');
  eq('formula', B.toCSV([{date:'2026-01-01',cents:1,payee:'=1+1',memo:''}]).includes("'=1+1"), true);

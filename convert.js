@@ -186,9 +186,12 @@
     const body = tx.map(t => {
       const key = [t.date, t.cents, t.payee, t.memo].join('|');
       seen[key] = (seen[key] || 0) + 1;
+      const name = t.payee || t.memo || 'Unknown';
+      // NAME holds 32 characters. Repeat text in MEMO only if NAME had to cut it: some programs show both.
+      const extra = (name.length > 32 ? [t.payee, t.memo] : [t.payee ? t.memo : '']).filter(Boolean).join(' - ');
       return `<STMTTRN>\n<TRNTYPE>${t.cents < 0 ? 'DEBIT' : 'CREDIT'}\n<DTPOSTED>${t.date.replace(/-/g, '')}120000\n` +
-        `<TRNAMT>${money(t.cents)}\n<FITID>${hash(key)}-${seen[key]}\n<NAME>${esc((t.payee || t.memo || 'Unknown').slice(0, 32))}\n` +
-        `<MEMO>${esc([t.payee, t.memo].filter(Boolean).join(' - ').slice(0, 255))}\n</STMTTRN>\n`;
+        `<TRNAMT>${money(t.cents)}\n<FITID>${hash(key)}-${seen[key]}\n<NAME>${esc(name.slice(0, 32))}\n` +
+        (extra ? `<MEMO>${esc(extra.slice(0, 255))}\n` : '') + '</STMTTRN>\n';
     }).join('');
     const cc = meta.type === 'CREDITCARD';
     const acct = esc(meta.account || '000000');
