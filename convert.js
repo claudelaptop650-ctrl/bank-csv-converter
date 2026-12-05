@@ -43,6 +43,7 @@
   }
   function guessColumns(header) {
     const h = header.map(x => x.toLowerCase());
+    const ind = /debit.?\/.?credit|credit.?\/.?debit|dr.?\/.?cr|cr.?\/.?dr|indicator/;
     const find = (...res) => {
       for (const re of res) { const i = h.findIndex(x => re.test(x)); if (i >= 0) return i; }
       return -1;
@@ -53,6 +54,7 @@
       amount: amount,
       debit: amount >= 0 ? -1 : find(/debit|money out|paid out|withdrawal/),
       credit: amount >= 0 ? -1 : find(/credit|money in|paid in|deposit/),
+      direction: amount >= 0 ? find(/debit.?\/.?credit|credit.?\/.?debit|dr.?\/.?cr|cr.?\/.?dr|indicator/) : -1,
       payee: find(/payee|merchant|counterparty|empfänger|beguenstigter|begünstigter/, /description|narrative|details|libellé|concepto|verwendungszweck/, /name|reference/),
       memo: find(/memo|notes/, /^reference/)
     };
@@ -140,8 +142,15 @@
         const dv = d ? parseAmount(d, opts.decimal) : 0, kv = k ? parseAmount(k, opts.decimal) : 0;
         if ((d || k) && dv !== null && kv !== null && !(dv && kv)) cents = Math.abs(kv) - Math.abs(dv);
       }
+      let why = '';
+      if (c.direction >= 0 && cents !== null) {
+        const w = get(c.direction).toLowerCase().replace(/\./g, '');
+        if (/^(d|dr|db|dbit|debit)$/.test(w)) cents = -Math.abs(cents);
+        else if (/^(c|cr|crdt|credit)$/.test(w)) cents = Math.abs(cents);
+        else { cents = null; why = 'unrecognised debit/credit mark'; }
+      }
       if (!date || cents === null) {
-        errors.push({ row: n + 1, why: !date ? 'unreadable date' : 'unreadable amount', text: r.join(' | ') });
+        errors.push({ row: n + 1, why: !date ? 'unreadable date' : why || 'unreadable amount', text: r.join(' | ') });
         return;
       }
       if (opts.flip) cents = -cents;

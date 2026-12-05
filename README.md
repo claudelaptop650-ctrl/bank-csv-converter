@@ -6,7 +6,7 @@ Turns a bank or credit card CSV export into OFX 1.02, QIF or a clean CSV, entire
 No sign-up, no upload; the page's Content Security Policy blocks it from making data requests.
 
 - Detects delimiter, header row (skips bank preamble lines) and common column names
-- One signed amount column, or separate debit and credit columns
+- One signed amount column, separate debit and credit columns, or an unsigned amount with a DR/CR column
 - Asks you when day/month order or the decimal mark cannot be settled from the data, instead of guessing
 - Lists unreadable rows and will not drop them without your consent
 - Stable transaction IDs, so re-importing an overlapping OFX export can be de-duplicated by your software

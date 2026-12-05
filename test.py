@@ -62,6 +62,10 @@ with sync_playwright() as p:
     assert pg.inner_text('#oneway') == ''
     pg.fill('#paste', 'Date,Amount,Type\n2026-01-02,5.00,DR\n2026-01-03,9.00,CR\n')
     assert 'same sign' in pg.inner_text('#oneway')
+    pg.select_option('#col-direction', label='Type')
+    assert 'net 4.00' in pg.inner_text('#summary') and pg.inner_text('#oneway') == ''
+    pg.fill('#paste', 'Date,Amount,Debit/Credit\n2026-01-02,5.00,Debit\n2026-01-03,9.00,Credit\n2026-01-04,1.00,??\n')
+    assert 'net 4.00' in pg.inner_text('#summary') and 'unrecognised' in pg.inner_text('#errors')
     pg.fill('#paste', 'Buchungstag;Verwendungszweck;Betrag\n31.01.2026;Miete;-1.234,56\n')
     assert 'net -1234.56' in pg.inner_text('#summary') and 'Miete' in pg.inner_text('#preview')
     pg.fill('#paste', 'Date,Amount\n01/02/2026,5.00\n')

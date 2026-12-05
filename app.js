@@ -2,7 +2,7 @@
   'use strict';
   const B = window.BankCSV, $ = id => document.getElementById(id);
   let text = '', rows = [], result = null;
-  const FIELDS = ['date', 'amount', 'debit', 'credit', 'payee', 'memo'];
+  const FIELDS = ['date', 'amount', 'debit', 'credit', 'direction', 'payee', 'memo'];
 
   function load(t) {
     text = t;
@@ -49,7 +49,7 @@
       `money out ${B.money(sum(t => t.cents < 0))}, net ${B.money(sum(() => true))}. Check these against your statement.` : '';
     const oneWay = tx.length > 1 && (tx.every(t => t.cents >= 0) || tx.every(t => t.cents <= 0));
     $('oneway').textContent = oneWay ? 'Warning: every amount has the same sign. If your file marks money out in a separate ' +
-      'column (such as DR/CR or Debit/Credit type), this tool does not read that column yet, so do not import this result.' : '';
+      'column (such as DR/CR), choose it as "Debit/credit mark" above. Otherwise check before importing.' : '';
     $('errbox').hidden = !errors.length;
     $('errcount').textContent = `${errors.length} row(s) could not be read and would be left out:`;
     $('errors').replaceChildren(...errors.slice(0, 20).map(e => {
