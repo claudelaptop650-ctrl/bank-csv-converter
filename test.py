@@ -136,6 +136,19 @@ with sync_playwright() as p:
     assert 'net -18.50' in pg.inner_text('#summary') and '2026-01-02' in pg.inner_text('#preview')
     feed(mt + ':20:B\n:25:ACC2\n:60F:C260103EUR1,\n:62F:C260103EUR1,\n')
     assert 'more than one account' in pg.inner_text('#fatal')
+    feed('Date,Amount,Payee,Description\n2026-01-03,-12.50,Müller & Söhne,:odd ' + 'y' * 80 + '\n2025-12-31,100.00,Acme,inv 1\n')
+    pg.fill('#account', '')
+    pg.click('#mt940')
+    assert 'MT940 needs' in pg.inner_text('#need')
+    pg.fill('#account', 'DE00123'); pg.fill('#currency', 'eur'); pg.fill('#balance', '50.00')
+    with pg.expect_download() as d:
+        pg.click('#mt940')
+    sta = pathlib.Path(d.value.path()).read_bytes().decode('ascii')
+    assert ':60F:D251231EUR37,50' in sta and ':62F:C260103EUR50,00' in sta and 'Mueller + Soehne :odd' in sta, sta
+    assert max(map(len, sta.split('\r\n'))) <= 69, sta
+    pathlib.Path('/tmp/roundtrip.sta').write_text(sta, newline='')
+    feed(sta)
+    assert 'net 87.50' in pg.inner_text('#summary') and 'matches the closing' in pg.inner_text('#camtnote'), pg.inner_text('body')
     feed('Date,Amount\n2026-01-02,5.00\n')
     assert pg.input_value('#currency') == 'USD' and pg.inner_text('#camtnote') == ''
     import build_offline

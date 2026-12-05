@@ -15,7 +15,7 @@ button{font-size:1rem;padding:.4rem .8rem;margin-right:.5rem} .warn{color:#a4000
 </style>
 </head>
 <body>
-<h1>Bank CSV / CAMT.053 / MT940 to OFX / QIF converter</h1>
+<h1>Bank CSV / CAMT.053 / MT940 to OFX / QIF / MT940 converter</h1>
 <p>Turn a bank or credit card CSV export, or a CAMT.053 or MT940 statement, into a file your accounting software can import.
 Free, no sign-up. <strong>Your file is read inside your browser and is not uploaded anywhere.</strong></p>
 <h2>1. Load your CSV, CAMT.053 or MT940 file</h2>
@@ -43,12 +43,13 @@ Free, no sign-up. <strong>Your file is read inside your browser and is not uploa
 <label>Currency <input id="currency" value="USD" size="4" maxlength="3"></label>
 <label>Account number (optional) <input id="account" size="12"></label>
 <label>Bank / routing / sort code (optional) <input id="bank" size="12"></label>
-<label>Closing balance (OFX; 0 if blank) <input id="balance" size="10"></label></p>
-<p><button id="ofx" disabled>Download OFX</button><button id="qif" disabled>Download QIF</button><button id="csv" disabled>Download clean CSV</button></p>
+<label>Closing balance (OFX: 0 if blank; required for MT940) <input id="balance" size="10"></label></p>
+<p><button id="ofx" disabled>Download OFX</button><button id="qif" disabled>Download QIF</button><button id="mt940" disabled>Download MT940</button><button id="csv" disabled>Download clean CSV</button></p>
 </section>
 <h2>Good to know</h2>
 <ul>
 <li>CAMT.053 support is new and has been tested with made-up and publicly posted sample files, not with a live export from your bank. One account and currency per file; a batch booking stays one line.</li>
+<li>MT940 download is new. It needs the account number, currency and closing balance; the opening balance is worked out from them. Accented letters are simplified, long descriptions are cut at 390 characters, and every entry gets a generic type code. It has not been tested with an import into real accounting software.</li>
 <li>MT940 support is new and has been tested with made-up and publicly posted sample files only. Banks vary in how they write the description lines, so check the payee column.</li>
 <li><a href="offline.html" download="bank-converter.html">Download the converter as a single file</a> to use it with your internet off. The copy does not update itself.</li>
 <li>QIF dates are written month/day/year. If your program asks, choose that (in HomeBank, set "Date order" to m-d-y).</li>

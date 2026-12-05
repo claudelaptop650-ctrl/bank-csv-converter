@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-mg3wUJiJgISBq31LIaShMQm4QAbvX3QGSvIYQSTZxBE=' 'sha256-Gth4IMMwSo6NCLB/I42L8BZ7SvXPpSP996rDDjgsuwU='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-oOqqkAcSrPjwM1MN2t6VLtiwDu/O9ZAB5jClgGLe6ao=' 'sha256-epIXapiHR2FH5V23q/m3VUUnVc5qjjlxqMme9EtZvS4='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>Bank CSV, CAMT.053 or MT940 to OFX / QIF converter (free, runs in your browser)</title>
 <meta name="description" content="Convert a bank CSV export or CAMT.053 XML statement to OFX, QIF or a clean CSV. Free, no sign-up, and your file is never uploaded.">
 <style>
@@ -15,7 +15,7 @@ button{font-size:1rem;padding:.4rem .8rem;margin-right:.5rem} .warn{color:#a4000
 </style>
 </head>
 <body>
-<h1>Bank CSV / CAMT.053 / MT940 to OFX / QIF converter</h1>
+<h1>Bank CSV / CAMT.053 / MT940 to OFX / QIF / MT940 converter</h1>
 <p>Turn a bank or credit card CSV export, or a CAMT.053 or MT940 statement, into a file your accounting software can import.
 Free, no sign-up. <strong>Your file is read inside your browser and is not uploaded anywhere.</strong></p>
 <h2>1. Load your CSV, CAMT.053 or MT940 file</h2>
@@ -43,12 +43,13 @@ Free, no sign-up. <strong>Your file is read inside your browser and is not uploa
 <label>Currency <input id="currency" value="USD" size="4" maxlength="3"></label>
 <label>Account number (optional) <input id="account" size="12"></label>
 <label>Bank / routing / sort code (optional) <input id="bank" size="12"></label>
-<label>Closing balance (OFX; 0 if blank) <input id="balance" size="10"></label></p>
-<p><button id="ofx" disabled>Download OFX</button><button id="qif" disabled>Download QIF</button><button id="csv" disabled>Download clean CSV</button></p>
+<label>Closing balance (OFX: 0 if blank; required for MT940) <input id="balance" size="10"></label></p>
+<p><button id="ofx" disabled>Download OFX</button><button id="qif" disabled>Download QIF</button><button id="mt940" disabled>Download MT940</button><button id="csv" disabled>Download clean CSV</button></p>
 </section>
 <h2>Good to know</h2>
 <ul>
 <li>CAMT.053 support is new and has been tested with made-up and publicly posted sample files, not with a live export from your bank. One account and currency per file; a batch booking stays one line.</li>
+<li>MT940 download is new. It needs the account number, currency and closing balance; the opening balance is worked out from them. Accented letters are simplified, long descriptions are cut at 390 characters, and every entry gets a generic type code. It has not been tested with an import into real accounting software.</li>
 <li>MT940 support is new and has been tested with made-up and publicly posted sample files only. Banks vary in how they write the description lines, so check the payee column.</li>
 <li>QIF dates are written month/day/year. If your program asks, choose that (in HomeBank, set "Date order" to m-d-y).</li>
 <li>This is not a QBO (Web Connect) generator; it writes plain OFX 1.02, QIF and CSV.</li>
@@ -113,14 +114,18 @@ Free, no sign-up. <strong>Your file is read inside your browser and is not uploa
       return -1;
     };
     const amount = find(/^amount/, /amount|betrag|importe|montant/);
+    const payee = find(/payee|merchant|counterparty|empfänger|beguenstigter|begünstigter/, /description|narrative|details|libellé|concepto|verwendungszweck/, /name|reference/);
+    // With a separate payee column, the description is still worth keeping.
+    let memo = find(/memo|notes/);
+    if (memo < 0) memo = h.findIndex((x, i) => i !== payee && /^(description|narrative|details|libellé|concepto|verwendungszweck)$/.test(x));
+    if (memo < 0) memo = find(/^reference/);
     return {
       date: find(/transaction date/, /^date/, /date|datum|fecha|buchungstag/),
       amount: amount,
       debit: amount >= 0 ? -1 : find(/debit|money out|paid out|withdrawal/),
       credit: amount >= 0 ? -1 : find(/credit|money in|paid in|deposit/),
       direction: amount >= 0 ? find(/debit.?\/.?credit|credit.?\/.?debit|dr.?\/.?cr|cr.?\/.?dr|indicator/) : -1,
-      payee: find(/payee|merchant|counterparty|empfänger|beguenstigter|begünstigter/, /description|narrative|details|libellé|concepto|verwendungszweck/, /name|reference/),
-      memo: find(/memo|notes/, /^reference/)
+      payee, memo
     };
   }
   const MONTHS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
@@ -267,6 +272,31 @@ Free, no sign-up. <strong>Your file is read inside your browser and is not uploa
       body + `</BANKTRANLIST>\n<LEDGERBAL>\n<BALAMT>${money(meta.balance || 0)}\n<DTASOF>${last}\n</LEDGERBAL>\n` +
       `</${cc ? 'CC' : ''}STMTRS>\n</${cc ? 'CC' : ''}STMTTRNRS>\n</${cc ? 'CREDITCARD' : 'BANK'}MSGSRSV1>\n</OFX>\n`;
   }
+  // MT940 only allows a small character set.
+  function swift(s) {
+    const map = { 'ä': 'ae', 'ö': 'oe', 'ü': 'ue', 'Ä': 'Ae', 'Ö': 'Oe', 'Ü': 'Ue', 'ß': 'ss', 'ø': 'o', 'Ø': 'O', 'ł': 'l', 'Ł': 'L', 'æ': 'ae', '&': '+', '_': '-' };
+    return String(s).replace(/[äöüÄÖÜßøØłŁæ&_]/g, c => map[c]).normalize('NFD').replace(/[̀-ͯ]/g, '')
+      .replace(/[^A-Za-z0-9\/\-?:().,'+ ]/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  // meta: {currency, account, balance (closing, cents)}. Opening balance is closing minus the entries.
+  function toMT940(tx, meta) {
+    const sorted = tx.slice().sort((a, b) => a.date.localeCompare(b.date));
+    const ymd = d => d.slice(2, 4) + d.slice(5, 7) + d.slice(8, 10);
+    const amt = c => money(Math.abs(c)).replace('.', ',');
+    const bal = (c, d) => (c < 0 ? 'D' : 'C') + ymd(d) + meta.currency + amt(c);
+    const opening = meta.balance - sorted.reduce((a, t) => a + t.cents, 0);
+    const out = [':20:STATEMENT', ':25:' + swift(meta.account).slice(0, 35), ':28C:1/1',
+      ':60F:' + bal(opening, sorted[0].date)];
+    for (const t of sorted) {
+      out.push(`:61:${ymd(t.date)}${t.date.slice(5, 7)}${t.date.slice(8, 10)}${t.cents < 0 ? 'D' : 'C'}${amt(t.cents)}NMSCNONREF`);
+      const info = swift([t.payee, t.memo].filter(Boolean).join(' ')).slice(0, 390);
+      // A continuation line must not look like a new field or the end of the message.
+      const lines = (info.match(/.{1,65}/g) || []).map((l, i) => i ? l.replace(/^[:\-]/, '.') : l);
+      if (lines.length) out.push(':86:' + lines.join('\r\n'));
+    }
+    out.push(':62F:' + bal(meta.balance, sorted[sorted.length - 1].date), '-');
+    return out.join('\r\n') + '\r\n';
+  }
   function toCSV(tx) {
     const q = s => {
       s = String(s);
@@ -405,7 +435,7 @@ Free, no sign-up. <strong>Your file is read inside your browser and is not uploa
   }
 
   g.BankCSV = { isMT940, parseMT940, isCAMT, parseCAMT, decode, parseCSV, detectDelimiter, detectHeaderRow, guessColumns, parseDate, detectDateOrder,
-    detectDecimal, parseAmount, money, toTransactions, toQIF, toOFX, toCSV };
+    detectDecimal, parseAmount, money, toTransactions, toQIF, toOFX, toMT940, toCSV };
 })(window);
 </script>
 <script>
@@ -498,7 +528,7 @@ Free, no sign-up. <strong>Your file is read inside your browser and is not uploa
   }
   function gate() {
     const ok = result && result.tx.length && (!result.errors.length || $('skip').checked);
-    for (const id of ['qif', 'ofx', 'csv']) $(id).disabled = !ok;
+    for (const id of ['qif', 'ofx', 'csv', 'mt940']) $(id).disabled = !ok;
   }
   function save(name, body, mime) {
     const a = document.createElement('a');
@@ -514,6 +544,14 @@ Free, no sign-up. <strong>Your file is read inside your browser and is not uploa
   $('skip').addEventListener('change', gate);
   $('qif').addEventListener('click', () => save('statement.qif', B.toQIF(result.tx, $('type').value), 'application/qif'));
   $('csv').addEventListener('click', () => save('statement-clean.csv', B.toCSV(result.tx), 'text/csv'));
+  $('mt940').addEventListener('click', () => {
+    const bal = B.parseAmount($('balance').value.trim(), $('decimal').value);
+    const currency = $('currency').value.trim().toUpperCase(), account = $('account').value.trim();
+    if (bal === null || !/^[A-Z]{3}$/.test(currency) || !account) {
+      $('need').textContent = 'MT940 needs an account number, a 3-letter currency and a readable closing balance.'; return; }
+    $('need').textContent = '';
+    save('statement.sta', B.toMT940(result.tx, { currency, account, balance: bal }), 'text/plain');
+  });
   $('ofx').addEventListener('click', () => {
     const bal = $('balance').value.trim();
     const cents = bal ? B.parseAmount(bal, $('decimal').value) : 0;

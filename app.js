@@ -87,7 +87,7 @@
   }
   function gate() {
     const ok = result && result.tx.length && (!result.errors.length || $('skip').checked);
-    for (const id of ['qif', 'ofx', 'csv']) $(id).disabled = !ok;
+    for (const id of ['qif', 'ofx', 'csv', 'mt940']) $(id).disabled = !ok;
   }
   function save(name, body, mime) {
     const a = document.createElement('a');
@@ -103,6 +103,14 @@
   $('skip').addEventListener('change', gate);
   $('qif').addEventListener('click', () => save('statement.qif', B.toQIF(result.tx, $('type').value), 'application/qif'));
   $('csv').addEventListener('click', () => save('statement-clean.csv', B.toCSV(result.tx), 'text/csv'));
+  $('mt940').addEventListener('click', () => {
+    const bal = B.parseAmount($('balance').value.trim(), $('decimal').value);
+    const currency = $('currency').value.trim().toUpperCase(), account = $('account').value.trim();
+    if (bal === null || !/^[A-Z]{3}$/.test(currency) || !account) {
+      $('need').textContent = 'MT940 needs an account number, a 3-letter currency and a readable closing balance.'; return; }
+    $('need').textContent = '';
+    save('statement.sta', B.toMT940(result.tx, { currency, account, balance: bal }), 'text/plain');
+  });
   $('ofx').addEventListener('click', () => {
     const bal = $('balance').value.trim();
     const cents = bal ? B.parseAmount(bal, $('decimal').value) : 0;

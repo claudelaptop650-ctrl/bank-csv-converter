@@ -52,14 +52,18 @@
       return -1;
     };
     const amount = find(/^amount/, /amount|betrag|importe|montant/);
+    const payee = find(/payee|merchant|counterparty|empfänger|beguenstigter|begünstigter/, /description|narrative|details|libellé|concepto|verwendungszweck/, /name|reference/);
+    // With a separate payee column, the description is still worth keeping.
+    let memo = find(/memo|notes/);
+    if (memo < 0) memo = h.findIndex((x, i) => i !== payee && /^(description|narrative|details|libellé|concepto|verwendungszweck)$/.test(x));
+    if (memo < 0) memo = find(/^reference/);
     return {
       date: find(/transaction date/, /^date/, /date|datum|fecha|buchungstag/),
       amount: amount,
       debit: amount >= 0 ? -1 : find(/debit|money out|paid out|withdrawal/),
       credit: amount >= 0 ? -1 : find(/credit|money in|paid in|deposit/),
       direction: amount >= 0 ? find(/debit.?\/.?credit|credit.?\/.?debit|dr.?\/.?cr|cr.?\/.?dr|indicator/) : -1,
-      payee: find(/payee|merchant|counterparty|empfänger|beguenstigter|begünstigter/, /description|narrative|details|libellé|concepto|verwendungszweck/, /name|reference/),
-      memo: find(/memo|notes/, /^reference/)
+      payee, memo
     };
   }
   const MONTHS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
@@ -206,6 +210,31 @@
       body + `</BANKTRANLIST>\n<LEDGERBAL>\n<BALAMT>${money(meta.balance || 0)}\n<DTASOF>${last}\n</LEDGERBAL>\n` +
       `</${cc ? 'CC' : ''}STMTRS>\n</${cc ? 'CC' : ''}STMTTRNRS>\n</${cc ? 'CREDITCARD' : 'BANK'}MSGSRSV1>\n</OFX>\n`;
   }
+  // MT940 only allows a small character set.
+  function swift(s) {
+    const map = { 'ä': 'ae', 'ö': 'oe', 'ü': 'ue', 'Ä': 'Ae', 'Ö': 'Oe', 'Ü': 'Ue', 'ß': 'ss', 'ø': 'o', 'Ø': 'O', 'ł': 'l', 'Ł': 'L', 'æ': 'ae', '&': '+', '_': '-' };
+    return String(s).replace(/[äöüÄÖÜßøØłŁæ&_]/g, c => map[c]).normalize('NFD').replace(/[̀-ͯ]/g, '')
+      .replace(/[^A-Za-z0-9\/\-?:().,'+ ]/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  // meta: {currency, account, balance (closing, cents)}. Opening balance is closing minus the entries.
+  function toMT940(tx, meta) {
+    const sorted = tx.slice().sort((a, b) => a.date.localeCompare(b.date));
+    const ymd = d => d.slice(2, 4) + d.slice(5, 7) + d.slice(8, 10);
+    const amt = c => money(Math.abs(c)).replace('.', ',');
+    const bal = (c, d) => (c < 0 ? 'D' : 'C') + ymd(d) + meta.currency + amt(c);
+    const opening = meta.balance - sorted.reduce((a, t) => a + t.cents, 0);
+    const out = [':20:STATEMENT', ':25:' + swift(meta.account).slice(0, 35), ':28C:1/1',
+      ':60F:' + bal(opening, sorted[0].date)];
+    for (const t of sorted) {
+      out.push(`:61:${ymd(t.date)}${t.date.slice(5, 7)}${t.date.slice(8, 10)}${t.cents < 0 ? 'D' : 'C'}${amt(t.cents)}NMSCNONREF`);
+      const info = swift([t.payee, t.memo].filter(Boolean).join(' ')).slice(0, 390);
+      // A continuation line must not look like a new field or the end of the message.
+      const lines = (info.match(/.{1,65}/g) || []).map((l, i) => i ? l.replace(/^[:\-]/, '.') : l);
+      if (lines.length) out.push(':86:' + lines.join('\r\n'));
+    }
+    out.push(':62F:' + bal(meta.balance, sorted[sorted.length - 1].date), '-');
+    return out.join('\r\n') + '\r\n';
+  }
   function toCSV(tx) {
     const q = s => {
       s = String(s);
@@ -344,5 +373,5 @@
   }
 
   g.BankCSV = { isMT940, parseMT940, isCAMT, parseCAMT, decode, parseCSV, detectDelimiter, detectHeaderRow, guessColumns, parseDate, detectDateOrder,
-    detectDecimal, parseAmount, money, toTransactions, toQIF, toOFX, toCSV };
+    detectDecimal, parseAmount, money, toTransactions, toQIF, toOFX, toMT940, toCSV };
 })(window);

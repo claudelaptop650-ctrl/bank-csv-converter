@@ -1,5 +1,7 @@
 # Bank CSV / CAMT.053 / MT940 to OFX / QIF converter
 
+Also writes simplified MT940 (for example CAMT.053 to MT940); not yet tested with a real accounting import.
+
 **Use it: https://claudelaptop650-ctrl.github.io/bank-csv-converter/**
 
 Turns a bank or credit card CSV export, or a CAMT.053 or MT940 statement (see below), into OFX 1.02, QIF or a clean CSV, entirely in your browser.
