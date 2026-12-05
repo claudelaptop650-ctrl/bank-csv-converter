@@ -73,6 +73,13 @@ with sync_playwright() as p:
     assert 'net 4.00' in pg.inner_text('#summary') and 'unrecognised' in pg.inner_text('#errors')
     pg.fill('#paste', 'Buchungstag;Verwendungszweck;Betrag\n31.01.2026;Miete;-1.234,56\n')
     assert 'net -1234.56' in pg.inner_text('#summary') and 'Miete' in pg.inner_text('#preview')
+    # ING Netherlands layout: unsigned amount plus an Af/Bij column.
+    pg.fill('#paste', '"Datum";"Naam / Omschrijving";"Rekening";"Tegenrekening";"Code";"Af Bij";"Bedrag (EUR)";"Mutatiesoort";"Mededelingen"\n'
+            '"20261130";"Bakker";"NL00TEST";"";"BA";"Af";"3,50";"Betaalautomaat";"pas 1"\n'
+            '"20261201";"Werkgever";"NL00TEST";"";"OV";"Bij";"1200,00";"Overschrijving";"salaris"\n')
+    assert 'net 1196.50' in pg.inner_text('#summary'), pg.inner_text('#output')
+    assert 'Bakker' in pg.inner_text('#preview') and 'salaris' in pg.inner_text('#preview')
+    assert pg.input_value('#currency') == 'EUR'
     pg.fill('#paste', 'Date,Amount\n01/02/2026,5.00\n')
     assert 'day-first' in pg.inner_text('#need') and pg.is_disabled('#qif')
     for enc in ('utf-16', 'utf-8-sig', 'cp1252'):

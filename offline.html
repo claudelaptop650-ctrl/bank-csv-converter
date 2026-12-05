@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-oOqqkAcSrPjwM1MN2t6VLtiwDu/O9ZAB5jClgGLe6ao=' 'sha256-epIXapiHR2FH5V23q/m3VUUnVc5qjjlxqMme9EtZvS4='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-b1iCUz/7mLHe2AxMDf4Z+JbOml0EsfUD7J5gT4OOnZQ=' 'sha256-d5q8R7LKovjpI4pr/wsUfIaJSLHp7LRctqhsGmVCrJ0='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>Bank CSV, CAMT.053 or MT940 to OFX / QIF converter (free, runs in your browser)</title>
 <meta name="description" content="Convert a bank CSV export or CAMT.053 XML statement to OFX, QIF or a clean CSV. Free, no sign-up, and your file is never uploaded.">
 <style>
@@ -102,7 +102,7 @@ Free, no sign-up. <strong>Your file is read inside your browser and is not uploa
   function detectHeaderRow(rows) {
     for (let i = 0; i < Math.min(rows.length, 25); i++) {
       const j = rows[i].join('|').toLowerCase();
-      if (/date|datum|fecha|buchungstag/.test(j) && /amount|debit|credit|money|paid|betrag|importe|montant|value/.test(j)) return i;
+      if (/date|datum|fecha|buchungstag/.test(j) && /amount|debit|credit|money|paid|betrag|importe|montant|value|bedrag/.test(j)) return i;
     }
     return 0;
   }
@@ -113,10 +113,10 @@ Free, no sign-up. <strong>Your file is read inside your browser and is not uploa
       for (const re of res) { const i = h.findIndex(x => re.test(x)); if (i >= 0) return i; }
       return -1;
     };
-    const amount = find(/^amount/, /amount|betrag|importe|montant/);
-    const payee = find(/payee|merchant|counterparty|empfänger|beguenstigter|begünstigter/, /description|narrative|details|libellé|concepto|verwendungszweck/, /name|reference/);
+    const amount = find(/^amount/, /amount|betrag|importe|montant|bedrag/);
+    const payee = find(/payee|merchant|counterparty|empfänger|beguenstigter|begünstigter|^naam/, /description|narrative|details|libellé|concepto|verwendungszweck/, /name|reference/);
     // With a separate payee column, the description is still worth keeping.
-    let memo = find(/memo|notes/);
+    let memo = find(/memo|notes|mededelingen/);
     if (memo < 0) memo = h.findIndex((x, i) => i !== payee && /^(description|narrative|details|libellé|concepto|verwendungszweck)$/.test(x));
     if (memo < 0) memo = find(/^reference/);
     return {
@@ -124,7 +124,7 @@ Free, no sign-up. <strong>Your file is read inside your browser and is not uploa
       amount: amount,
       debit: amount >= 0 ? -1 : find(/debit|money out|paid out|withdrawal/),
       credit: amount >= 0 ? -1 : find(/credit|money in|paid in|deposit/),
-      direction: amount >= 0 ? find(/debit.?\/.?credit|credit.?\/.?debit|dr.?\/.?cr|cr.?\/.?dr|indicator/) : -1,
+      direction: amount >= 0 ? find(/debit.?\/.?credit|credit.?\/.?debit|dr.?\/.?cr|cr.?\/.?dr|indicator|^af.?bij$/) : -1,
       payee, memo
     };
   }
@@ -214,8 +214,8 @@ Free, no sign-up. <strong>Your file is read inside your browser and is not uploa
       let why = '';
       if (c.direction >= 0 && cents !== null) {
         const w = get(c.direction).toLowerCase().replace(/\./g, '');
-        if (/^(d|dr|db|dbit|debit)$/.test(w)) cents = -Math.abs(cents);
-        else if (/^(c|cr|crdt|credit)$/.test(w)) cents = Math.abs(cents);
+        if (/^(d|dr|db|dbit|debit|af)$/.test(w)) cents = -Math.abs(cents);
+        else if (/^(c|cr|crdt|credit|bij)$/.test(w)) cents = Math.abs(cents);
         else { cents = null; why = 'unrecognised debit/credit mark'; }
       }
       if (!date || cents === null) {
@@ -470,6 +470,9 @@ Free, no sign-up. <strong>Your file is read inside your browser and is not uploa
     if (rows.length < 2) return;
     $('header').value = camt ? 1 : B.detectHeaderRow(rows) + 1;
     columns();
+    // A header such as "Bedrag (EUR)" names the currency.
+    const named = /(?:amount|betrag|bedrag|montant|importe)\b.*\((EUR|GBP|USD|CHF|SEK|NOK|DKK|PLN|CAD|AUD)\)/i.exec(rows[headerIndex()].join('|'));
+    if (!camt && named) $('currency').value = named[1].toUpperCase();
     if (!camt) return;
     $('dateOrder').value = 'DMY'; // dates are year-first, so either setting reads them the same
     $('decimal').value = '.';

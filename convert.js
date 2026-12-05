@@ -40,7 +40,7 @@
   function detectHeaderRow(rows) {
     for (let i = 0; i < Math.min(rows.length, 25); i++) {
       const j = rows[i].join('|').toLowerCase();
-      if (/date|datum|fecha|buchungstag/.test(j) && /amount|debit|credit|money|paid|betrag|importe|montant|value/.test(j)) return i;
+      if (/date|datum|fecha|buchungstag/.test(j) && /amount|debit|credit|money|paid|betrag|importe|montant|value|bedrag/.test(j)) return i;
     }
     return 0;
   }
@@ -51,10 +51,10 @@
       for (const re of res) { const i = h.findIndex(x => re.test(x)); if (i >= 0) return i; }
       return -1;
     };
-    const amount = find(/^amount/, /amount|betrag|importe|montant/);
-    const payee = find(/payee|merchant|counterparty|empfänger|beguenstigter|begünstigter/, /description|narrative|details|libellé|concepto|verwendungszweck/, /name|reference/);
+    const amount = find(/^amount/, /amount|betrag|importe|montant|bedrag/);
+    const payee = find(/payee|merchant|counterparty|empfänger|beguenstigter|begünstigter|^naam/, /description|narrative|details|libellé|concepto|verwendungszweck/, /name|reference/);
     // With a separate payee column, the description is still worth keeping.
-    let memo = find(/memo|notes/);
+    let memo = find(/memo|notes|mededelingen/);
     if (memo < 0) memo = h.findIndex((x, i) => i !== payee && /^(description|narrative|details|libellé|concepto|verwendungszweck)$/.test(x));
     if (memo < 0) memo = find(/^reference/);
     return {
@@ -62,7 +62,7 @@
       amount: amount,
       debit: amount >= 0 ? -1 : find(/debit|money out|paid out|withdrawal/),
       credit: amount >= 0 ? -1 : find(/credit|money in|paid in|deposit/),
-      direction: amount >= 0 ? find(/debit.?\/.?credit|credit.?\/.?debit|dr.?\/.?cr|cr.?\/.?dr|indicator/) : -1,
+      direction: amount >= 0 ? find(/debit.?\/.?credit|credit.?\/.?debit|dr.?\/.?cr|cr.?\/.?dr|indicator|^af.?bij$/) : -1,
       payee, memo
     };
   }
@@ -152,8 +152,8 @@
       let why = '';
       if (c.direction >= 0 && cents !== null) {
         const w = get(c.direction).toLowerCase().replace(/\./g, '');
-        if (/^(d|dr|db|dbit|debit)$/.test(w)) cents = -Math.abs(cents);
-        else if (/^(c|cr|crdt|credit)$/.test(w)) cents = Math.abs(cents);
+        if (/^(d|dr|db|dbit|debit|af)$/.test(w)) cents = -Math.abs(cents);
+        else if (/^(c|cr|crdt|credit|bij)$/.test(w)) cents = Math.abs(cents);
         else { cents = null; why = 'unrecognised debit/credit mark'; }
       }
       if (!date || cents === null) {

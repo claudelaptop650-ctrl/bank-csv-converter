@@ -29,6 +29,9 @@
     if (rows.length < 2) return;
     $('header').value = camt ? 1 : B.detectHeaderRow(rows) + 1;
     columns();
+    // A header such as "Bedrag (EUR)" names the currency.
+    const named = /(?:amount|betrag|bedrag|montant|importe)\b.*\((EUR|GBP|USD|CHF|SEK|NOK|DKK|PLN|CAD|AUD)\)/i.exec(rows[headerIndex()].join('|'));
+    if (!camt && named) $('currency').value = named[1].toUpperCase();
     if (!camt) return;
     $('dateOrder').value = 'DMY'; // dates are year-first, so either setting reads them the same
     $('decimal').value = '.';
