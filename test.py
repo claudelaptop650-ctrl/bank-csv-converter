@@ -59,6 +59,11 @@ with sync_playwright() as p:
             pg.click('#' + fmt)
         body = pathlib.Path(d.value.path()).read_text()
         assert '1200.00' in body and '-3.50' in body, body
+    assert pg.inner_text('#oneway') == ''
+    pg.fill('#paste', 'Date,Amount,Type\n2026-01-02,5.00,DR\n2026-01-03,9.00,CR\n')
+    assert 'same sign' in pg.inner_text('#oneway')
+    pg.fill('#paste', 'Buchungstag;Verwendungszweck;Betrag\n31.01.2026;Miete;-1.234,56\n')
+    assert 'net -1234.56' in pg.inner_text('#summary') and 'Miete' in pg.inner_text('#preview')
     pg.fill('#paste', 'Date,Amount\n01/02/2026,5.00\n')
     assert 'day-first' in pg.inner_text('#need') and pg.is_disabled('#qif')
     assert not errors, errors

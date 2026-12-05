@@ -47,6 +47,9 @@
     const sum = f => tx.filter(f).reduce((a, t) => a + t.cents, 0);
     $('summary').textContent = tx.length ? `${tx.length} transactions. Money in ${B.money(sum(t => t.cents > 0))}, ` +
       `money out ${B.money(sum(t => t.cents < 0))}, net ${B.money(sum(() => true))}. Check these against your statement.` : '';
+    const oneWay = tx.length > 1 && (tx.every(t => t.cents >= 0) || tx.every(t => t.cents <= 0));
+    $('oneway').textContent = oneWay ? 'Warning: every amount has the same sign. If your file marks money out in a separate ' +
+      'column (such as DR/CR or Debit/Credit type), this tool does not read that column yet, so do not import this result.' : '';
     $('errbox').hidden = !errors.length;
     $('errcount').textContent = `${errors.length} row(s) could not be read and would be left out:`;
     $('errors').replaceChildren(...errors.slice(0, 20).map(e => {

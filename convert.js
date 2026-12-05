@@ -37,7 +37,7 @@
   function detectHeaderRow(rows) {
     for (let i = 0; i < Math.min(rows.length, 25); i++) {
       const j = rows[i].join('|').toLowerCase();
-      if (/date|datum|fecha/.test(j) && /amount|debit|credit|money|paid|betrag|importe|montant|value/.test(j)) return i;
+      if (/date|datum|fecha|buchungstag/.test(j) && /amount|debit|credit|money|paid|betrag|importe|montant|value/.test(j)) return i;
     }
     return 0;
   }
@@ -49,11 +49,11 @@
     };
     const amount = find(/^amount/, /amount|betrag|importe|montant/);
     return {
-      date: find(/transaction date/, /^date/, /date|datum|fecha/),
+      date: find(/transaction date/, /^date/, /date|datum|fecha|buchungstag/),
       amount: amount,
       debit: amount >= 0 ? -1 : find(/debit|money out|paid out|withdrawal/),
       credit: amount >= 0 ? -1 : find(/credit|money in|paid in|deposit/),
-      payee: find(/payee|merchant|counterparty/, /description|narrative|details/, /name|reference/),
+      payee: find(/payee|merchant|counterparty|empfänger|beguenstigter|begünstigter/, /description|narrative|details|libellé|concepto|verwendungszweck/, /name|reference/),
       memo: find(/memo|notes/, /^reference/)
     };
   }
