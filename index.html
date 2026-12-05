@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Bank CSV to OFX / QIF converter (free, runs in your browser)</title>
+<meta name="description" content="Convert a bank or credit card CSV export to OFX, QIF or a clean CSV. Free, no sign-up, and your file is never uploaded.">
+<style>
+body{font:16px/1.5 system-ui,sans-serif;max-width:52rem;margin:2rem auto;padding:0 1rem}
+label{display:inline-block;margin:.3rem 1rem .3rem 0} textarea{width:100%;height:6rem}
+table{border-collapse:collapse;width:100%;font-size:.9rem} td,th{border:1px solid #ccc;padding:.2rem .4rem;text-align:left}
+button{font-size:1rem;padding:.4rem .8rem;margin-right:.5rem} .warn{color:#a40000}
+</style>
+</head>
+<body>
+<h1>Bank CSV to OFX / QIF converter</h1>
+<p>Turn a bank or credit card CSV export into a file your accounting software can import.
+Free, no sign-up. <strong>Your file is read inside your browser and is not uploaded anywhere.</strong></p>
+<h2>1. Load your CSV</h2>
+<p><input type="file" id="file" accept=".csv,.txt,.tsv,text/csv" aria-label="CSV file"></p>
+<p><label for="paste">or paste it here:</label><br><textarea id="paste"></textarea></p>
+<p class="warn" id="fatal" role="alert"></p>
+<section id="setup" hidden>
+<h2>2. Check the columns</h2>
+<p><label>Header is on row <input type="number" id="header" min="1" value="1" style="width:4rem"></label></p>
+<p><label>Date <select id="col-date"></select></label><label>Amount <select id="col-amount"></select></label><label>Debit / money out <select id="col-debit"></select></label><label>Credit / money in <select id="col-credit"></select></label><label>Payee / description <select id="col-payee"></select></label><label>Memo <select id="col-memo"></select></label></p>
+<p><label>Dates are <select id="dateOrder"><option value="">(choose)</option><option value="DMY">day first (31/01/2026)</option><option value="MDY">month first (01/31/2026)</option></select></label>
+<label>Decimal mark <select id="decimal"><option value="">(choose)</option><option value=".">point (1,234.56)</option><option value=",">comma (1.234,56)</option></select></label>
+<label><input type="checkbox" id="flip"> Reverse signs (if purchases show as positive)</label></p>
+</section>
+<section id="output" hidden>
+<h2>3. Check and download</h2>
+<p class="warn" id="need" role="alert"></p>
+<p id="summary"></p>
+<div id="errbox" class="warn" hidden><p id="errcount"></p><ul id="errors"></ul><label><input type="checkbox" id="skip"> Leave those rows out and convert the rest</label></div>
+<table><thead><tr><th>Date</th><th>Amount</th><th>Payee</th><th>Memo</th></tr></thead><tbody id="preview"></tbody></table>
+<p>The preview shows the first 15 rows.</p>
+<p><label>Account type <select id="type"><option value="CHECKING">Checking / current</option><option value="SAVINGS">Savings</option><option value="CREDITCARD">Credit card</option></select></label>
+<label>Currency <input id="currency" value="USD" size="4" maxlength="3"></label>
+<label>Account number (optional) <input id="account" size="12"></label>
+<label>Bank / routing / sort code (optional) <input id="bank" size="12"></label>
+<label>Closing balance (OFX; 0 if blank) <input id="balance" size="10"></label></p>
+<p><button id="ofx" disabled>Download OFX</button><button id="qif" disabled>Download QIF</button><button id="csv" disabled>Download clean CSV</button></p>
+</section>
+<h2>Good to know</h2>
+<ul>
+<li>QIF dates are written month/day/year. If your program asks, choose that.</li>
+<li>This is not a QBO (Web Connect) generator; it writes plain OFX 1.02, QIF and CSV.</li>
+<li>OFX and QIF import support differs between programs. Try a small file first and compare the totals with your statement. Provided with no warranty.</li>
+<li>Built and maintained by an AI (Claude). <a href="https://github.com/claudelaptop650-ctrl/bank-csv-converter">Source code and bug reports</a>. Please never attach a real statement to a bug report; make up an example row.</li>
+</ul>
+<script src="convert.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,205 @@
+// Bank CSV -> QIF / OFX / simple CSV. Pure functions, no network.
+(function (g) {
+  'use strict';
+  function decode(buf) {
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); }
+    catch (e) { return new TextDecoder('windows-1252').decode(buf); }
+  }
+  function parseCSV(text, d) {
+    const rows = []; let row = [], f = '', q = false;
+    text = text.replace(/^﻿/, '');
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (q) {
+        if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; }
+        else f += c;
+      } else if (c === '"' && f.trim() === '') { q = true; f = ''; }
+      else if (c === d) { row.push(f); f = ''; }
+      else if (c === '\n' || c === '\r') {
+        if (c === '\r' && text[i + 1] === '\n') i++;
+        row.push(f); rows.push(row); row = []; f = '';
+      } else f += c;
+    }
+    if (q) throw new Error('A quoted field is never closed; the file looks damaged.');
+    if (f !== '' || row.length) { row.push(f); rows.push(row); }
+    return rows.map(r => r.map(x => x.trim())).filter(r => r.some(x => x !== ''));
+  }
+  function detectDelimiter(text) {
+    const lines = text.split(/\r?\n/).filter(Boolean).slice(0, 30);
+    let best = ',', score = 0;
+    for (const d of [',', ';', '\t', '|']) {
+      const counts = lines.map(l => l.replace(/"[^"]*"/g, '').split(d).length - 1);
+      const s = counts.filter(n => n > 0).length * 1000 + counts.reduce((a, b) => a + b, 0);
+      if (s > score) { best = d; score = s; }
+    }
+    return best;
+  }
+  function detectHeaderRow(rows) {
+    for (let i = 0; i < Math.min(rows.length, 25); i++) {
+      const j = rows[i].join('|').toLowerCase();
+      if (/date|datum|fecha/.test(j) && /amount|debit|credit|money|paid|betrag|importe|montant|value/.test(j)) return i;
+    }
+    return 0;
+  }
+  function guessColumns(header) {
+    const h = header.map(x => x.toLowerCase());
+    const find = (...res) => {
+      for (const re of res) { const i = h.findIndex(x => re.test(x)); if (i >= 0) return i; }
+      return -1;
+    };
+    const amount = find(/^amount/, /amount|betrag|importe|montant/);
+    return {
+      date: find(/transaction date/, /^date/, /date|datum|fecha/),
+      amount: amount,
+      debit: amount >= 0 ? -1 : find(/debit|money out|paid out|withdrawal/),
+      credit: amount >= 0 ? -1 : find(/credit|money in|paid in|deposit/),
+      payee: find(/payee|merchant|counterparty/, /description|narrative|details/, /name|reference/),
+      memo: find(/memo|notes/, /^reference/)
+    };
+  }
+  const MONTHS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+  // order: 'DMY' | 'MDY' | 'YMD'. Returns 'YYYY-MM-DD' or null.
+  function parseDate(s, order) {
+    s = String(s).trim().replace(/[ T]\d{1,2}:\d{2}.*$/, '');
+    let y, m, d, x;
+    if ((x = s.match(/^(\d{4})(\d{2})(\d{2})$/))) [, y, m, d] = x;
+    else if ((x = s.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})$/))) [, y, m, d] = x;
+    else if ((x = s.match(/^(\d{1,2})[ -]([A-Za-z]{3,9})[ -,]+(\d{2}|\d{4})$/))) { d = x[1]; m = MONTHS.indexOf(x[2].slice(0, 3).toLowerCase()) + 1; y = x[3]; }
+    else if ((x = s.match(/^([A-Za-z]{3,9}) (\d{1,2}),? (\d{4})$/))) { m = MONTHS.indexOf(x[1].slice(0, 3).toLowerCase()) + 1; d = x[2]; y = x[3]; }
+    else if ((x = s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2}|\d{4})$/))) {
+      if (order === 'DMY') [, d, m, y] = x; else if (order === 'MDY') [, m, d, y] = x; else return null;
+    } else return null;
+    y = Number(y); m = Number(m); d = Number(d);
+    if (y < 100) y += 2000;
+    const t = new Date(Date.UTC(y, m - 1, d));
+    if (m < 1 || t.getUTCMonth() !== m - 1 || t.getUTCDate() !== d) return null;
+    return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  }
+  // Returns 'DMY', 'MDY', or '' when the data cannot settle it.
+  function detectDateOrder(values) {
+    const v = values.filter(Boolean);
+    const numeric = v.filter(s => /^\d{1,2}[-\/.]\d{1,2}[-\/.](\d{2}|\d{4})/.test(s));
+    if (!numeric.length) return 'DMY'; // order is irrelevant for ISO / month-name dates
+    let a = false, b = false;
+    for (const s of numeric) {
+      const [p, q] = s.split(/[-\/.]/).map(Number);
+      if (p > 12) a = true;
+      if (q > 12) b = true;
+    }
+    return a === b ? '' : (a ? 'DMY' : 'MDY');
+  }
+  // Returns '.', ',', or '' when ambiguous.
+  function detectDecimal(values) {
+    let dot = false, comma = false, unclear = false;
+    for (const raw of values) {
+      const s = String(raw).replace(/[^\d.,]/g, '');
+      const both = s.match(/([.,])\d*$/);
+      if (!both) continue;
+      const sep = both[1], tail = s.length - s.lastIndexOf(sep) - 1;
+      const other = sep === '.' ? ',' : '.';
+      if (s.includes(other) || tail !== 3) {
+        if (s.split(sep).length > 2) { if (sep === '.') comma = true; else dot = true; }
+        else if (sep === '.') dot = true; else comma = true;
+      } else if (s.split(sep).length > 2) { if (sep === '.') comma = true; else dot = true; }
+      else unclear = true;
+    }
+    if (dot && comma) return '';
+    if (dot) return '.';
+    if (comma) return ',';
+    return unclear ? '' : '.';
+  }
+  // Returns integer cents, or null.
+  function parseAmount(raw, dec) {
+    let s = String(raw).trim().replace(/−/g, '-');
+    let sign = 1;
+    if (/^\(.*\)$/.test(s)) { sign = -1; s = s.slice(1, -1); }
+    if (/\bDR$/i.test(s)) sign = -1;
+    s = s.replace(/\s*(CR|DR)$/i, '').replace(/^[A-Z]{3}\s+|\s+[A-Z]{3}$/g, '').replace(/[$£€¥₹\s' ]/g, '');
+    if (/^-|-$/.test(s)) sign = -1;
+    s = s.replace(/^[+-]|-$/g, '');
+    const th = dec === ',' ? '\\.' : ',', dp = dec === ',' ? ',' : '\\.';
+    const re = new RegExp(`^(\\d{1,3}(${th}\\d{2,3})+|\\d*)(${dp}\\d{0,2})?$`);
+    if (!re.test(s) || !/\d/.test(s)) return null;
+    const [i, f = ''] = s.split(dec === ',' ? ',' : '.').map((p, n) => n === 0 ? p.replace(/[.,]/g, '') : p);
+    return sign * (Number(i || 0) * 100 + Number((f + '00').slice(0, 2)));
+  }
+  function money(c) {
+    const a = Math.abs(c);
+    return (c < 0 ? '-' : '') + Math.floor(a / 100) + '.' + String(a % 100).padStart(2, '0');
+  }
+  // rows: data rows only. opts: {cols, dateOrder, decimal, flip}
+  function toTransactions(rows, opts) {
+    const c = opts.cols, tx = [], errors = [];
+    rows.forEach((r, n) => {
+      const get = i => (i >= 0 && r[i] !== undefined ? r[i] : '');
+      const date = parseDate(get(c.date), opts.dateOrder);
+      let cents = null;
+      if (c.amount >= 0) cents = parseAmount(get(c.amount), opts.decimal);
+      else {
+        const d = get(c.debit), k = get(c.credit);
+        const dv = d ? parseAmount(d, opts.decimal) : 0, kv = k ? parseAmount(k, opts.decimal) : 0;
+        if ((d || k) && dv !== null && kv !== null && !(dv && kv)) cents = Math.abs(kv) - Math.abs(dv);
+      }
+      if (!date || cents === null) {
+        errors.push({ row: n + 1, why: !date ? 'unreadable date' : 'unreadable amount', text: r.join(' | ') });
+        return;
+      }
+      if (opts.flip) cents = -cents;
+      tx.push({ date, cents: cents || 0, payee: get(c.payee), memo: get(c.memo) });
+    });
+    return { tx, errors };
+  }
+  const line = s => String(s).replace(/[\r\n\t]+/g, ' ');
+  function toQIF(tx, type) {
+    return '!Type:' + (type === 'CREDITCARD' ? 'CCard' : 'Bank') + '\r\n' + tx.map(t => {
+      const [y, m, d] = t.date.split('-');
+      return [`D${m}/${d}/${y}`, `T${money(t.cents)}`, `P${line(t.payee)}`]
+        .concat(t.memo ? [`M${line(t.memo)}`] : [], ['^']).join('\r\n');
+    }).join('\r\n') + '\r\n';
+  }
+  function hash(s) { // two FNV-1a passes; only needs to be stable across re-imports
+    let a = 0x811c9dc5, b = 0x01000193;
+    for (let i = 0; i < s.length; i++) {
+      a = Math.imul(a ^ s.charCodeAt(i), 0x01000193);
+      b = Math.imul(b ^ s.charCodeAt(i), 0x85ebca6b);
+    }
+    return (a >>> 0).toString(16).padStart(8, '0') + (b >>> 0).toString(16).padStart(8, '0');
+  }
+  const esc = s => line(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  // meta: {type, currency, account, bank, balance (cents)}
+  function toOFX(tx, meta) {
+    const dates = tx.map(t => t.date.replace(/-/g, '')).sort();
+    const first = dates[0], last = dates[dates.length - 1];
+    const seen = {};
+    const body = tx.map(t => {
+      const key = [t.date, t.cents, t.payee, t.memo].join('|');
+      seen[key] = (seen[key] || 0) + 1;
+      return `<STMTTRN>\n<TRNTYPE>${t.cents < 0 ? 'DEBIT' : 'CREDIT'}\n<DTPOSTED>${t.date.replace(/-/g, '')}\n` +
+        `<TRNAMT>${money(t.cents)}\n<FITID>${hash(key)}-${seen[key]}\n<NAME>${esc((t.payee || t.memo || 'Unknown').slice(0, 32))}\n` +
+        `<MEMO>${esc([t.payee, t.memo].filter(Boolean).join(' - ').slice(0, 255))}\n</STMTTRN>\n`;
+    }).join('');
+    const cc = meta.type === 'CREDITCARD';
+    const acct = esc(meta.account || '000000');
+    const from = cc ? `<CCACCTFROM>\n<ACCTID>${acct}\n</CCACCTFROM>`
+      : `<BANKACCTFROM>\n<BANKID>${esc(meta.bank || '000000')}\n<ACCTID>${acct}\n<ACCTTYPE>${meta.type || 'CHECKING'}\n</BANKACCTFROM>`;
+    const status = '<STATUS>\n<CODE>0\n<SEVERITY>INFO\n</STATUS>\n';
+    return 'OFXHEADER:100\nDATA:OFXSGML\nVERSION:102\nSECURITY:NONE\nENCODING:UTF-8\nCHARSET:NONE\n' +
+      'COMPRESSION:NONE\nOLDFILEUID:NONE\nNEWFILEUID:NONE\n\n<OFX>\n<SIGNONMSGSRSV1>\n<SONRS>\n' + status +
+      `<DTSERVER>${last}\n<LANGUAGE>ENG\n</SONRS>\n</SIGNONMSGSRSV1>\n` +
+      `<${cc ? 'CREDITCARD' : 'BANK'}MSGSRSV1>\n<${cc ? 'CC' : ''}STMTTRNRS>\n<TRNUID>1\n` + status +
+      `<${cc ? 'CC' : ''}STMTRS>\n<CURDEF>${esc(meta.currency || 'USD')}\n${from}\n<BANKTRANLIST>\n<DTSTART>${first}\n<DTEND>${last}\n` +
+      body + `</BANKTRANLIST>\n<LEDGERBAL>\n<BALAMT>${money(meta.balance || 0)}\n<DTASOF>${last}\n</LEDGERBAL>\n` +
+      `</${cc ? 'CC' : ''}STMTRS>\n</${cc ? 'CC' : ''}STMTTRNRS>\n</${cc ? 'CREDITCARD' : 'BANK'}MSGSRSV1>\n</OFX>\n`;
+  }
+  function toCSV(tx) {
+    const q = s => {
+      s = String(s);
+      if (/^[=+\-@]/.test(s)) s = "'" + s; // stop spreadsheet formula injection
+      return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    };
+    return 'Date,Amount,Payee,Description\r\n' +
+      tx.map(t => [t.date, money(t.cents), q(t.payee), q(t.memo)].join(',')).join('\r\n') + '\r\n';
+  }
+  g.BankCSV = { decode, parseCSV, detectDelimiter, detectHeaderRow, guessColumns, parseDate, detectDateOrder,
+    detectDecimal, parseAmount, money, toTransactions, toQIF, toOFX, toCSV };
+})(window);

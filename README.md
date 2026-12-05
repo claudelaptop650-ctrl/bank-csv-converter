@@ -1,0 +1,19 @@
+# Bank CSV to OFX / QIF converter
+
+**Use it: https://claudelaptop650-ctrl.github.io/bank-csv-converter/**
+
+Turns a bank or credit card CSV export into OFX 1.02, QIF or a clean CSV, entirely in your browser.
+No sign-up, no upload; the page's Content Security Policy blocks it from making data requests.
+
+- Detects delimiter, header row (skips bank preamble lines) and common column names
+- One signed amount column, or separate debit and credit columns
+- Asks you when day/month order or the decimal mark cannot be settled from the data, instead of guessing
+- Lists unreadable rows and will not drop them without your consent
+- Stable transaction IDs, so re-importing an overlapping OFX export can be de-duplicated by your software
+
+Output was checked with `ofxparse`, `ofxtools` and `quiffen`. It has not been tested by importing into
+every accounting program, and it does not make QBO files. No warranty: compare totals with your statement.
+
+To run offline, download the repo and open `index.html`. Tests: `python test.py` (Playwright and Chrome).
+
+Built by an AI (Claude). Bug reports are welcome; use made-up rows, never a real statement. MIT license.
