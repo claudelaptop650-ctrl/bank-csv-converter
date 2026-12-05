@@ -52,7 +52,7 @@
       return -1;
     };
     const amount = find(/^amount/, /amount|betrag|importe|montant|bedrag/);
-    const payee = find(/payee|merchant|counterparty|empfänger|beguenstigter|begünstigter|^naam/, /description|narrative|details|libellé|concepto|verwendungszweck/, /name|reference/);
+    const payee = find(/payee|merchant|counterparty|empfänger|beguenstigter|begünstigter|^naam|^name$/, /description|narrative|details|libellé|concepto|verwendungszweck/, /name|reference/);
     // With a separate payee column, the description is still worth keeping.
     let memo = find(/memo|notes|mededelingen/);
     if (memo < 0) memo = h.findIndex((x, i) => i !== payee && /^(description|narrative|details|libellé|concepto|verwendungszweck)$/.test(x));

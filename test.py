@@ -19,6 +19,8 @@ UNIT = r'''() => {
  eq('dmy', B.parseDate('31/01/2026','DMY'), '2026-01-31');
  eq('mdy', B.parseDate('1/31/26','MDY'), '2026-01-31');
  eq('name', B.parseDate('05 Mar 2026',''), '2026-03-05');
+ const monzo = B.guessColumns('Transaction ID,Date,Time,Type,Name,Emoji,Category,Amount,Currency,Local amount,Local currency,Notes and #tags,Address,Receipt,Description'.split(','));
+ eq('monzo columns', [monzo.date, monzo.amount, monzo.payee, monzo.memo], [1, 7, 4, 11]);
  eq('bad day', B.parseDate('31/02/2026','DMY'), null);
  eq('ambiguous order', B.detectDateOrder(['01/02/2026','03/04/2026']), '');
  eq('order', B.detectDateOrder(['01/02/2026','25/04/2026']), 'DMY');
