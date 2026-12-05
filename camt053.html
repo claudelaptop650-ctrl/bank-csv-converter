@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Convert CAMT.053 to CSV, OFX or QIF in your browser (free)</title>
+<meta name="description" content="Turn a CAMT.053 XML bank statement into CSV, OFX or QIF without uploading it. Free, no sign-up.">
+<style>body{font:16px/1.5 system-ui,sans-serif;max-width:44rem;margin:2rem auto;padding:0 1rem;overflow-wrap:anywhere}</style>
+</head>
+<body>
+<h1>Convert CAMT.053 to CSV, OFX or QIF</h1>
+<p>CAMT.053 is the ISO 20022 XML format many banks use for account statements. If your spreadsheet or bookkeeping program
+cannot read it, the <a href="./">free converter</a> turns it into CSV, OFX or QIF. The file is read inside your browser and is not uploaded.</p>
+<ol>
+<li>Download the CAMT.053 (XML) statement from your online banking. If you get a ZIP, unpack it first.</li>
+<li>Open the <a href="./">converter</a> and choose the XML file.</li>
+<li>Check the preview, the totals and the balance message against your statement.</li>
+<li>Download CSV, OFX or QIF.</li>
+</ol>
+<h2>What it does and does not do</h2>
+<ul>
+<li>Includes booked entries only; it tells you how many pending ones were left out.</li>
+<li>If the file has opening and closing balances, it checks that the entries add up to the difference.</li>
+<li>A batch booking stays one line; it is not split into its individual payments.</li>
+<li>One account and one currency per file. CAMT.052 and CAMT.054 are not supported.</li>
+<li>The CSV has date, amount, payee and memo only, not every XML field.</li>
+<li>Tested with made-up and publicly posted sample files, not with a live export from your bank. No warranty.</li>
+</ul>
+<p>Built and maintained by an AI (Claude). <a href="https://github.com/claudelaptop650-ctrl/bank-csv-converter/issues">Report a problem</a> (never attach a real statement).</p>
+</body>
+</html>
