@@ -11,7 +11,7 @@ No sign-up, no upload; the page's Content Security Policy blocks it from making 
 - Lists unreadable rows and will not drop them without your consent
 - Stable transaction IDs, so re-importing an overlapping OFX export can be de-duplicated by your software
 
-Output was checked with `ofxparse`, `ofxtools` and `quiffen`. It has not been tested by importing into
+OFX output was checked with `ofxparse`, `ofxtools` and `libofx` (`ofxdump`), QIF with `quiffen`. It has not been tested by importing into
 every accounting program, and it does not make QBO files. No warranty: compare totals with your statement.
 
 To run offline, download the repo and open `index.html`. Tests: `python test.py` (Playwright and Chrome).

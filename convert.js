@@ -177,13 +177,13 @@
   const esc = s => line(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   // meta: {type, currency, account, bank, balance (cents)}
   function toOFX(tx, meta) {
-    const dates = tx.map(t => t.date.replace(/-/g, '')).sort();
+    const dates = tx.map(t => t.date.replace(/-/g, '') + '120000').sort();
     const first = dates[0], last = dates[dates.length - 1];
     const seen = {};
     const body = tx.map(t => {
       const key = [t.date, t.cents, t.payee, t.memo].join('|');
       seen[key] = (seen[key] || 0) + 1;
-      return `<STMTTRN>\n<TRNTYPE>${t.cents < 0 ? 'DEBIT' : 'CREDIT'}\n<DTPOSTED>${t.date.replace(/-/g, '')}\n` +
+      return `<STMTTRN>\n<TRNTYPE>${t.cents < 0 ? 'DEBIT' : 'CREDIT'}\n<DTPOSTED>${t.date.replace(/-/g, '')}120000\n` +
         `<TRNAMT>${money(t.cents)}\n<FITID>${hash(key)}-${seen[key]}\n<NAME>${esc((t.payee || t.memo || 'Unknown').slice(0, 32))}\n` +
         `<MEMO>${esc([t.payee, t.memo].filter(Boolean).join(' - ').slice(0, 255))}\n</STMTTRN>\n`;
     }).join('');
