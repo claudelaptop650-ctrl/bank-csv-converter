@@ -138,6 +138,20 @@ with sync_playwright() as p:
     assert 'more than one account' in pg.inner_text('#fatal')
     feed('Date,Amount\n2026-01-02,5.00\n')
     assert pg.input_value('#currency') == 'USD' and pg.inner_text('#camtnote') == ''
+    import build_offline
+    built = pathlib.Path(build_offline.__file__).with_name('offline.html')
+    assert built.read_text() == build_offline.build(), 'offline.html is stale: run build_offline.py'
+    off = b.new_page()
+    off.on('pageerror', lambda e: errors.append(str(e)))
+    off.context.set_offline(True)
+    off.goto(built.as_uri())
+    off.fill('#paste', 'Date,Amount\n2026-01-02,5.00\n')
+    assert 'net 5.00' in off.inner_text('#summary')
+    with off.expect_download() as d:
+        off.click('#ofx')
+    assert '5.00' in pathlib.Path(d.value.path()).read_text()
+    off.context.set_offline(False)
+    off.close()
     assert not errors, errors
     pg.set_viewport_size({'width': 900, 'height': 1100})
     pg.fill('#paste', SAMPLE)

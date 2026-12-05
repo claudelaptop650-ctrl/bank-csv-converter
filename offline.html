@@ -1,0 +1,527 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-mg3wUJiJgISBq31LIaShMQm4QAbvX3QGSvIYQSTZxBE=' 'sha256-Gth4IMMwSo6NCLB/I42L8BZ7SvXPpSP996rDDjgsuwU='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Bank CSV, CAMT.053 or MT940 to OFX / QIF converter (free, runs in your browser)</title>
+<meta name="description" content="Convert a bank CSV export or CAMT.053 XML statement to OFX, QIF or a clean CSV. Free, no sign-up, and your file is never uploaded.">
+<style>
+body{font:16px/1.5 system-ui,sans-serif;max-width:52rem;margin:2rem auto;padding:0 1rem}
+label{display:inline-block;margin:.3rem 1rem .3rem 0} textarea{width:100%;height:6rem}
+table{border-collapse:collapse;width:100%;font-size:.9rem} td,th{border:1px solid #ccc;padding:.2rem .4rem;text-align:left}
+button{font-size:1rem;padding:.4rem .8rem;margin-right:.5rem} .warn{color:#a40000}
+.scroll{overflow-x:auto} body{overflow-wrap:anywhere} td,th{overflow-wrap:normal} td:nth-child(-n+2){white-space:nowrap} select,input,textarea{max-width:100%;box-sizing:border-box} button{margin-bottom:.5rem}
+</style>
+</head>
+<body>
+<h1>Bank CSV / CAMT.053 / MT940 to OFX / QIF converter</h1>
+<p>Turn a bank or credit card CSV export, or a CAMT.053 or MT940 statement, into a file your accounting software can import.
+Free, no sign-up. <strong>Your file is read inside your browser and is not uploaded anywhere.</strong></p>
+<h2>1. Load your CSV, CAMT.053 or MT940 file</h2>
+<p><input type="file" id="file" accept=".csv,.txt,.tsv,.xml,.sta,.940,.mt940,text/csv,text/xml" aria-label="CSV or CAMT.053 file"></p>
+<p><label for="paste">or paste it here:</label><br><textarea id="paste"></textarea></p>
+<p class="warn" id="fatal" role="alert"></p>
+<p id="camtnote" role="status"></p>
+<section id="setup" hidden>
+<h2>2. Check the columns</h2>
+<p><label>Header is on row <input type="number" id="header" min="1" value="1" style="width:4rem"></label></p>
+<p><label>Date <select id="col-date"></select></label><label>Amount <select id="col-amount"></select></label><label>Debit / money out <select id="col-debit"></select></label><label>Credit / money in <select id="col-credit"></select></label><label>Debit/credit mark (DR/CR) <select id="col-direction"></select></label><label>Payee / description <select id="col-payee"></select></label><label>Memo <select id="col-memo"></select></label></p>
+<p><label>Dates are <select id="dateOrder"><option value="">(choose)</option><option value="DMY">day first (31/01/2026)</option><option value="MDY">month first (01/31/2026)</option></select></label>
+<label>Decimal mark <select id="decimal"><option value="">(choose)</option><option value=".">point (1,234.56)</option><option value=",">comma (1.234,56)</option></select></label>
+<label><input type="checkbox" id="flip"> Reverse signs (if purchases show as positive)</label></p>
+</section>
+<section id="output" hidden>
+<h2>3. Check and download</h2>
+<p class="warn" id="need" role="alert"></p>
+<p id="summary"></p>
+<p class="warn" id="oneway" role="alert"></p>
+<div id="errbox" class="warn" hidden><p id="errcount"></p><ul id="errors"></ul><label><input type="checkbox" id="skip"> Leave those rows out and convert the rest</label></div>
+<div class="scroll"><table><thead><tr><th>Date</th><th>Amount</th><th>Payee</th><th>Memo</th></tr></thead><tbody id="preview"></tbody></table></div>
+<p>The preview shows the first 15 rows.</p>
+<p><label>Account type <select id="type"><option value="CHECKING">Checking / current</option><option value="SAVINGS">Savings</option><option value="CREDITCARD">Credit card</option></select></label>
+<label>Currency <input id="currency" value="USD" size="4" maxlength="3"></label>
+<label>Account number (optional) <input id="account" size="12"></label>
+<label>Bank / routing / sort code (optional) <input id="bank" size="12"></label>
+<label>Closing balance (OFX; 0 if blank) <input id="balance" size="10"></label></p>
+<p><button id="ofx" disabled>Download OFX</button><button id="qif" disabled>Download QIF</button><button id="csv" disabled>Download clean CSV</button></p>
+</section>
+<h2>Good to know</h2>
+<ul>
+<li>CAMT.053 support is new and has been tested with made-up and publicly posted sample files, not with a live export from your bank. One account and currency per file; a batch booking stays one line.</li>
+<li>MT940 support is new and has been tested with made-up and publicly posted sample files only. Banks vary in how they write the description lines, so check the payee column.</li>
+<li>QIF dates are written month/day/year. If your program asks, choose that (in HomeBank, set "Date order" to m-d-y).</li>
+<li>This is not a QBO (Web Connect) generator; it writes plain OFX 1.02, QIF and CSV.</li>
+<li><a href="https://claudelaptop650-ctrl.github.io/bank-csv-converter/homebank.html">How to import into HomeBank</a></li>
+<li><a href="https://claudelaptop650-ctrl.github.io/bank-csv-converter/camt053.html">About CAMT.053 conversion</a></li>
+<li><a href="https://claudelaptop650-ctrl.github.io/bank-csv-converter/mt940.html">About MT940 conversion</a></li>
+<li>OFX and QIF import support differs between programs. Try a small file first and compare the totals with your statement. Provided with no warranty.</li>
+<li>Built and maintained by an AI (Claude). <a href="https://github.com/claudelaptop650-ctrl/bank-csv-converter">Source code and bug reports</a>. Please never attach a real statement to a bug report; make up an example row.</li>
+</ul>
+<script>
+// Bank CSV -> QIF / OFX / simple CSV. Pure functions, no network.
+(function (g) {
+  'use strict';
+  function decode(buf) {
+    const b = new Uint8Array(buf, 0, Math.min(2, buf.byteLength));
+    if (b[0] === 0xff && b[1] === 0xfe) return new TextDecoder('utf-16le').decode(buf);
+    if (b[0] === 0xfe && b[1] === 0xff) return new TextDecoder('utf-16be').decode(buf);
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); }
+    catch (e) { return new TextDecoder('windows-1252').decode(buf); }
+  }
+  function parseCSV(text, d) {
+    const rows = []; let row = [], f = '', q = false;
+    text = text.replace(/^﻿/, '');
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (q) {
+        if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; }
+        else f += c;
+      } else if (c === '"' && f.trim() === '') { q = true; f = ''; }
+      else if (c === d) { row.push(f); f = ''; }
+      else if (c === '\n' || c === '\r') {
+        if (c === '\r' && text[i + 1] === '\n') i++;
+        row.push(f); rows.push(row); row = []; f = '';
+      } else f += c;
+    }
+    if (q) throw new Error('A quoted field is never closed; the file looks damaged.');
+    if (f !== '' || row.length) { row.push(f); rows.push(row); }
+    return rows.map(r => r.map(x => x.trim())).filter(r => r.some(x => x !== ''));
+  }
+  function detectDelimiter(text) {
+    const lines = text.split(/\r?\n/).filter(Boolean).slice(0, 30);
+    let best = ',', score = 0;
+    for (const d of [',', ';', '\t', '|']) {
+      const counts = lines.map(l => l.replace(/"[^"]*"/g, '').split(d).length - 1);
+      const s = counts.filter(n => n > 0).length * 1000 + counts.reduce((a, b) => a + b, 0);
+      if (s > score) { best = d; score = s; }
+    }
+    return best;
+  }
+  function detectHeaderRow(rows) {
+    for (let i = 0; i < Math.min(rows.length, 25); i++) {
+      const j = rows[i].join('|').toLowerCase();
+      if (/date|datum|fecha|buchungstag/.test(j) && /amount|debit|credit|money|paid|betrag|importe|montant|value/.test(j)) return i;
+    }
+    return 0;
+  }
+  function guessColumns(header) {
+    const h = header.map(x => x.toLowerCase());
+    const ind = /debit.?\/.?credit|credit.?\/.?debit|dr.?\/.?cr|cr.?\/.?dr|indicator/;
+    const find = (...res) => {
+      for (const re of res) { const i = h.findIndex(x => re.test(x)); if (i >= 0) return i; }
+      return -1;
+    };
+    const amount = find(/^amount/, /amount|betrag|importe|montant/);
+    return {
+      date: find(/transaction date/, /^date/, /date|datum|fecha|buchungstag/),
+      amount: amount,
+      debit: amount >= 0 ? -1 : find(/debit|money out|paid out|withdrawal/),
+      credit: amount >= 0 ? -1 : find(/credit|money in|paid in|deposit/),
+      direction: amount >= 0 ? find(/debit.?\/.?credit|credit.?\/.?debit|dr.?\/.?cr|cr.?\/.?dr|indicator/) : -1,
+      payee: find(/payee|merchant|counterparty|empfänger|beguenstigter|begünstigter/, /description|narrative|details|libellé|concepto|verwendungszweck/, /name|reference/),
+      memo: find(/memo|notes/, /^reference/)
+    };
+  }
+  const MONTHS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+  // order: 'DMY' | 'MDY' | 'YMD'. Returns 'YYYY-MM-DD' or null.
+  function parseDate(s, order) {
+    s = String(s).trim().replace(/[ T]\d{1,2}:\d{2}.*$/, '');
+    let y, m, d, x;
+    if ((x = s.match(/^(\d{4})(\d{2})(\d{2})$/))) [, y, m, d] = x;
+    else if ((x = s.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})$/))) [, y, m, d] = x;
+    else if ((x = s.match(/^(\d{1,2})[ -]([A-Za-z]{3,9})[ -,]+(\d{2}|\d{4})$/))) { d = x[1]; m = MONTHS.indexOf(x[2].slice(0, 3).toLowerCase()) + 1; y = x[3]; }
+    else if ((x = s.match(/^([A-Za-z]{3,9}) (\d{1,2}),? (\d{4})$/))) { m = MONTHS.indexOf(x[1].slice(0, 3).toLowerCase()) + 1; d = x[2]; y = x[3]; }
+    else if ((x = s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2}|\d{4})$/))) {
+      if (order === 'DMY') [, d, m, y] = x; else if (order === 'MDY') [, m, d, y] = x; else return null;
+    } else return null;
+    y = Number(y); m = Number(m); d = Number(d);
+    if (y < 100) y += 2000;
+    const t = new Date(Date.UTC(y, m - 1, d));
+    if (m < 1 || t.getUTCMonth() !== m - 1 || t.getUTCDate() !== d) return null;
+    return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  }
+  // Returns 'DMY', 'MDY', or '' when the data cannot settle it.
+  function detectDateOrder(values) {
+    const v = values.filter(Boolean);
+    const numeric = v.filter(s => /^\d{1,2}[-\/.]\d{1,2}[-\/.](\d{2}|\d{4})/.test(s));
+    if (!numeric.length) return 'DMY'; // order is irrelevant for ISO / month-name dates
+    let a = false, b = false;
+    for (const s of numeric) {
+      const [p, q] = s.split(/[-\/.]/).map(Number);
+      if (p > 12) a = true;
+      if (q > 12) b = true;
+    }
+    return a === b ? '' : (a ? 'DMY' : 'MDY');
+  }
+  // Returns '.', ',', or '' when ambiguous.
+  function detectDecimal(values) {
+    let dot = false, comma = false, unclear = false;
+    for (const raw of values) {
+      const s = String(raw).replace(/[^\d.,]/g, '');
+      const both = s.match(/([.,])\d*$/);
+      if (!both) continue;
+      const sep = both[1], tail = s.length - s.lastIndexOf(sep) - 1;
+      const other = sep === '.' ? ',' : '.';
+      if (s.includes(other) || tail !== 3) {
+        if (s.split(sep).length > 2) { if (sep === '.') comma = true; else dot = true; }
+        else if (sep === '.') dot = true; else comma = true;
+      } else if (s.split(sep).length > 2) { if (sep === '.') comma = true; else dot = true; }
+      else unclear = true;
+    }
+    if (dot && comma) return '';
+    if (dot) return '.';
+    if (comma) return ',';
+    return unclear ? '' : '.';
+  }
+  // Returns integer cents, or null.
+  function parseAmount(raw, dec) {
+    let s = String(raw).trim().replace(/−/g, '-');
+    let sign = 1;
+    if (/^\(.*\)$/.test(s)) { sign = -1; s = s.slice(1, -1); }
+    if (/\bDR$/i.test(s)) sign = -1;
+    s = s.replace(/\s*(CR|DR)$/i, '').replace(/^[A-Z]{3}\s+|\s+[A-Z]{3}$/g, '').replace(/[$£€¥₹\s' ]/g, '');
+    if (/^-|-$/.test(s)) sign = -1;
+    s = s.replace(/^[+-]|-$/g, '');
+    const th = dec === ',' ? '\\.' : ',', dp = dec === ',' ? ',' : '\\.';
+    const re = new RegExp(`^(\\d{1,3}(${th}\\d{2,3})+|\\d*)(${dp}\\d{0,2})?$`);
+    if (!re.test(s) || !/\d/.test(s)) return null;
+    const [i, f = ''] = s.split(dec === ',' ? ',' : '.').map((p, n) => n === 0 ? p.replace(/[.,]/g, '') : p);
+    return sign * (Number(i || 0) * 100 + Number((f + '00').slice(0, 2)));
+  }
+  function money(c) {
+    const a = Math.abs(c);
+    return (c < 0 ? '-' : '') + Math.floor(a / 100) + '.' + String(a % 100).padStart(2, '0');
+  }
+  // rows: data rows only. opts: {cols, dateOrder, decimal, flip}
+  function toTransactions(rows, opts) {
+    const c = opts.cols, tx = [], errors = [];
+    rows.forEach((r, n) => {
+      const get = i => (i >= 0 && r[i] !== undefined ? r[i] : '');
+      const date = parseDate(get(c.date), opts.dateOrder);
+      let cents = null;
+      if (c.amount >= 0) cents = parseAmount(get(c.amount), opts.decimal);
+      else {
+        const d = get(c.debit), k = get(c.credit);
+        const dv = d ? parseAmount(d, opts.decimal) : 0, kv = k ? parseAmount(k, opts.decimal) : 0;
+        if ((d || k) && dv !== null && kv !== null && !(dv && kv)) cents = Math.abs(kv) - Math.abs(dv);
+      }
+      let why = '';
+      if (c.direction >= 0 && cents !== null) {
+        const w = get(c.direction).toLowerCase().replace(/\./g, '');
+        if (/^(d|dr|db|dbit|debit)$/.test(w)) cents = -Math.abs(cents);
+        else if (/^(c|cr|crdt|credit)$/.test(w)) cents = Math.abs(cents);
+        else { cents = null; why = 'unrecognised debit/credit mark'; }
+      }
+      if (!date || cents === null) {
+        errors.push({ row: n + 1, why: !date ? 'unreadable date' : why || 'unreadable amount', text: r.join(' | ') });
+        return;
+      }
+      if (opts.flip) cents = -cents;
+      tx.push({ date, cents: cents || 0, payee: get(c.payee), memo: get(c.memo) });
+    });
+    return { tx, errors };
+  }
+  const line = s => String(s).replace(/[\r\n\t]+/g, ' ');
+  function toQIF(tx, type) {
+    return '!Type:' + (type === 'CREDITCARD' ? 'CCard' : 'Bank') + '\r\n' + tx.map(t => {
+      const [y, m, d] = t.date.split('-');
+      return [`D${m}/${d}/${y}`, `T${money(t.cents)}`, `P${line(t.payee)}`]
+        .concat(t.memo ? [`M${line(t.memo)}`] : [], ['^']).join('\r\n');
+    }).join('\r\n') + '\r\n';
+  }
+  function hash(s) { // two FNV-1a passes; only needs to be stable across re-imports
+    let a = 0x811c9dc5, b = 0x01000193;
+    for (let i = 0; i < s.length; i++) {
+      a = Math.imul(a ^ s.charCodeAt(i), 0x01000193);
+      b = Math.imul(b ^ s.charCodeAt(i), 0x85ebca6b);
+    }
+    return (a >>> 0).toString(16).padStart(8, '0') + (b >>> 0).toString(16).padStart(8, '0');
+  }
+  const esc = s => line(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  // meta: {type, currency, account, bank, balance (cents)}
+  function toOFX(tx, meta) {
+    const dates = tx.map(t => t.date.replace(/-/g, '') + '120000').sort();
+    const first = dates[0], last = dates[dates.length - 1];
+    const seen = {};
+    const body = tx.map(t => {
+      const key = [t.date, t.cents, t.payee, t.memo].join('|');
+      seen[key] = (seen[key] || 0) + 1;
+      const name = t.payee || t.memo || 'Unknown';
+      // NAME holds 32 characters. Repeat text in MEMO only if NAME had to cut it: some programs show both.
+      const extra = (name.length > 32 ? [t.payee, t.memo] : [t.payee ? t.memo : '']).filter(Boolean).join(' - ');
+      return `<STMTTRN>\n<TRNTYPE>${t.cents < 0 ? 'DEBIT' : 'CREDIT'}\n<DTPOSTED>${t.date.replace(/-/g, '')}120000\n` +
+        `<TRNAMT>${money(t.cents)}\n<FITID>${hash(key)}-${seen[key]}\n<NAME>${esc(name.slice(0, 32))}\n` +
+        (extra ? `<MEMO>${esc(extra.slice(0, 255))}\n` : '') + '</STMTTRN>\n';
+    }).join('');
+    const cc = meta.type === 'CREDITCARD';
+    const acct = esc(meta.account || '000000');
+    const from = cc ? `<CCACCTFROM>\n<ACCTID>${acct}\n</CCACCTFROM>`
+      : `<BANKACCTFROM>\n<BANKID>${esc(meta.bank || '000000')}\n<ACCTID>${acct}\n<ACCTTYPE>${meta.type || 'CHECKING'}\n</BANKACCTFROM>`;
+    const status = '<STATUS>\n<CODE>0\n<SEVERITY>INFO\n</STATUS>\n';
+    return 'OFXHEADER:100\nDATA:OFXSGML\nVERSION:102\nSECURITY:NONE\nENCODING:UTF-8\nCHARSET:NONE\n' +
+      'COMPRESSION:NONE\nOLDFILEUID:NONE\nNEWFILEUID:NONE\n\n<OFX>\n<SIGNONMSGSRSV1>\n<SONRS>\n' + status +
+      `<DTSERVER>${last}\n<LANGUAGE>ENG\n</SONRS>\n</SIGNONMSGSRSV1>\n` +
+      `<${cc ? 'CREDITCARD' : 'BANK'}MSGSRSV1>\n<${cc ? 'CC' : ''}STMTTRNRS>\n<TRNUID>1\n` + status +
+      `<${cc ? 'CC' : ''}STMTRS>\n<CURDEF>${esc(meta.currency || 'USD')}\n${from}\n<BANKTRANLIST>\n<DTSTART>${first}\n<DTEND>${last}\n` +
+      body + `</BANKTRANLIST>\n<LEDGERBAL>\n<BALAMT>${money(meta.balance || 0)}\n<DTASOF>${last}\n</LEDGERBAL>\n` +
+      `</${cc ? 'CC' : ''}STMTRS>\n</${cc ? 'CC' : ''}STMTTRNRS>\n</${cc ? 'CREDITCARD' : 'BANK'}MSGSRSV1>\n</OFX>\n`;
+  }
+  function toCSV(tx) {
+    const q = s => {
+      s = String(s);
+      if (/^[=+\-@]/.test(s)) s = "'" + s; // stop spreadsheet formula injection
+      return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    };
+    return 'Date,Amount,Payee,Description\r\n' +
+      tx.map(t => [t.date, money(t.cents), q(t.payee), q(t.memo)].join(',')).join('\r\n') + '\r\n';
+  }
+  // CAMT.053 (ISO 20022 XML statement) -> the same header + rows shape a CSV gives.
+  function isCAMT(text) { return /^\s*</.test(text) && /camt\.05\d|BkToCstmr/.test(text); }
+  function parseCAMT(text) {
+    const doc = new DOMParser().parseFromString(text.trim(), 'application/xml');
+    if (doc.getElementsByTagName('parsererror').length) throw new Error('This XML file is damaged and could not be read.');
+    const kids = (el, name) => el ? Array.from(el.children).filter(c => c.localName === name) : [];
+    const at = (el, path) => path.split('/').reduce((e, n) => kids(e, n)[0], el);
+    const val = (el, path) => { const e = at(el, path); return e ? e.textContent.replace(/\s+/g, ' ').trim() : ''; };
+    const stmts = kids(at(doc.documentElement, 'BkToCstmrStmt'), 'Stmt');
+    if (!stmts.length) throw new Error('Only CAMT.053 statements are supported (not CAMT.052 or CAMT.054).');
+    const rows = [['Date', 'Amount', 'Payee', 'Memo']], accounts = new Set(), currencies = new Set();
+    let skipped = 0, closing = '', checked = 0, off = 0;
+    for (const st of stmts) {
+      accounts.add(val(st, 'Acct/Id/IBAN') || val(st, 'Acct/Id/Othr/Id'));
+      // Does opening balance + booked entries equal closing balance? Counted in integer cents.
+      const cents = el => Math.round(Number(val(el, 'Amt')) * 100) * (val(el, 'CdtDbtInd') === 'DBIT' ? -1 : 1);
+      const balance = code => kids(st, 'Bal').find(b => val(b, 'Tp/CdOrPrtry/Cd') === code);
+      const first = balance('OPBD') || balance('PRCD'), last = balance('CLBD');
+      if (first && last) {
+        const booked = kids(st, 'Ntry').filter(n => (val(n, 'Sts/Cd') || val(n, 'Sts') || 'BOOK') === 'BOOK');
+        const gap = cents(last) - cents(first) - booked.reduce((a, n) => a + cents(n), 0);
+        if (Number.isFinite(gap)) { checked++; if (gap !== 0) off++; }
+      }
+      for (const bal of kids(st, 'Bal')) {
+        if (val(bal, 'Tp/CdOrPrtry/Cd') === 'CLBD') closing = (val(bal, 'CdtDbtInd') === 'DBIT' ? '-' : '') + twoPlaces(val(bal, 'Amt'));
+      }
+      for (const n of kids(st, 'Ntry')) {
+        const status = val(n, 'Sts/Cd') || val(n, 'Sts');
+        if (status && status !== 'BOOK') { skipped++; continue; }
+        const amt = at(n, 'Amt'), way = val(n, 'CdtDbtInd');
+        if (amt && amt.getAttribute('Ccy')) currencies.add(amt.getAttribute('Ccy'));
+        const details = kids(n, 'NtryDtls').flatMap(d => kids(d, 'TxDtls'));
+        const memo = [];
+        let payee = '';
+        if (details.length === 1) {
+          const who = way === 'DBIT' ? 'Cdtr' : 'Dbtr', parties = at(details[0], 'RltdPties');
+          payee = val(parties, who + '/Nm') || val(parties, who + '/Pty/Nm');
+          memo.push(...kids(at(details[0], 'RmtInf'), 'Ustrd').map(u => u.textContent.trim()),
+            val(details[0], 'RmtInf/Strd/CdtrRefInf/Ref'));
+        } else if (details.length > 1) memo.push('Batch of ' + details.length);
+        const note = val(n, 'AddtlNtryInf'), words = memo.filter(Boolean).join(' ');
+        // A missing or unknown direction leaves the amount unreadable, so the row is reported, not guessed.
+        const amount = way === 'CRDT' ? twoPlaces(val(n, 'Amt')) : way === 'DBIT' ? '-' + twoPlaces(val(n, 'Amt')) : '?';
+        const date = (val(n, 'BookgDt/Dt') || val(n, 'BookgDt/DtTm') || val(n, 'ValDt/Dt')).slice(0, 10);
+        rows.push([date, amount, payee || note || words, payee ? [words, note].filter(Boolean).join(' ') : (note ? words : '')]);
+      }
+    }
+    if (accounts.size > 1 || currencies.size > 1) throw new Error('This file holds more than one account or currency. Export one account at a time.');
+    const balanceCheck = off ? 'mismatch' : checked === stmts.length ? 'ok' : '';
+    return { rows, skipped, closing, balanceCheck, currency: [...currencies][0] || '' };
+  }
+  function twoPlaces(s) { // "5" -> "5.00", "1.50000" -> "1.50"; real extra precision is left to be rejected
+    const m = /^(\d+)(?:\.(\d*?)0*)?$/.exec(s);
+    return m ? m[1] + '.' + (m[2] || '').padEnd(2, '0') : s;
+  }
+
+  // MT940 (SWIFT text statement) -> the same shape parseCAMT returns.
+  function isMT940(text) { return /^:20:/m.test(text) && /^:6[02][FM]:/m.test(text); }
+  function parseMT940(text) {
+    const fields = [];
+    let open = false;
+    for (const line of text.split(/\r\n|\r|\n/)) {
+      const m = /^:(\d\d[A-Z]?):(.*)$/.exec(line);
+      if (m) { fields.push({ tag: m[1], lines: [m[2]] }); open = true; }
+      else if (/^(-|\{)/.test(line) && (/^-\}?\s*(\{.*)?$/.test(line) || /^\{\d:/.test(line))) open = false; // message envelope
+      else if (open && line) fields[fields.length - 1].lines.push(line);
+    }
+    const num = s => { const m = /^(\d+),(\d{0,2})$/.exec(s); return m ? Number(m[1]) * 100 + Number((m[2] + '00').slice(0, 2)) : NaN; };
+    const plain = c => (c < 0 ? '-' : '') + (Math.abs(c) / 100).toFixed(2);
+    const rows = [['Date', 'Amount', 'Payee', 'Memo']], accounts = new Set(), currencies = new Set();
+    let opening = null, sum = 0, checked = 0, off = 0, statements = 0, closing = '', last = null;
+    for (const f of fields) {
+      const first = f.lines[0].trim();
+      if (f.tag === '20') { statements++; opening = null; sum = 0; last = null; }
+      else if (f.tag === '25') accounts.add(first);
+      else if (/^6[02][FM]$/.test(f.tag)) {
+        const m = /^([CD])\d{6}([A-Z]{3})([\d,]+)$/.exec(first);
+        if (!m) throw new Error('A balance line in this MT940 file could not be read.');
+        currencies.add(m[2]);
+        const cents = num(m[3]) * (m[1] === 'D' ? -1 : 1);
+        if (f.tag[1] === '0') { opening = cents; sum = 0; }
+        else {
+          closing = plain(cents);
+          const gap = cents - opening - sum;
+          if (opening !== null && Number.isFinite(gap)) { checked++; if (gap !== 0) off++; }
+        }
+        last = null;
+      } else if (f.tag === '61') {
+        // value date, optional booking date, C/D/RC/RD, optional funds letter, amount, type code, reference
+        const m = /^(\d{6})(\d{4}| {4})?(R?[CD])[A-Z]?(\d+,\d{0,2})(?:[A-Z][A-Z0-9]{3})?(.*)$/.exec(first);
+        if (!m) { rows.push(['?', '?', first, '']); sum = NaN; last = null; continue; }
+        const cents = num(m[4]) * (m[3] === 'C' || m[3] === 'RD' ? 1 : -1);
+        sum += cents;
+        const ref = m[5].split('//')[0].replace(/^NONREF$/, '');
+        last = [mtDate(m[1], m[2]), plain(cents), f.lines.slice(1).join(' ').trim() || ref, ''];
+        rows.push(last);
+      } else if (f.tag === '86' && last) {
+        const info = mtInfo(f.lines);
+        if (info.payee) { last[2] = info.payee; last[3] = info.memo; }
+        else if (info.memo) { last[2] = info.memo; last[3] = ''; }
+        last = null;
+      }
+    }
+    if (accounts.size > 1 || currencies.size > 1) throw new Error('This file holds more than one account or currency. Export one account at a time.');
+    const balanceCheck = off ? 'mismatch' : checked && checked === statements ? 'ok' : '';
+    return { rows, skipped: 0, closing, balanceCheck, currency: [...currencies][0] || '' };
+  }
+  function mtDate(value, booked) {
+    let year = 2000 + Number(value.slice(0, 2));
+    booked = (booked || '').trim();
+    const md = booked || value.slice(2);
+    if (booked) { // the booking date has no year: it may fall across New Year from the value date
+      const gap = Number(booked.slice(0, 2)) - Number(value.slice(2, 4));
+      if (gap > 6) year--; else if (gap < -6) year++;
+    }
+    return `${year}-${md.slice(0, 2)}-${md.slice(2)}`;
+  }
+  function mtInfo(lines) {
+    const joined = lines.join('');
+    if (/^\d{3}\?\d\d/.test(joined)) { // German structured form: ?20-29, ?60-63 purpose, ?32-33 name
+      const parts = joined.split(/\?(?=\d\d)/).slice(1).map(p => [Number(p.slice(0, 2)), p.slice(2)]);
+      const pick = test => parts.filter(p => test(p[0])).map(p => p[1]).join('').trim();
+      return { payee: pick(n => n === 32 || n === 33), memo: pick(n => (n >= 20 && n <= 29) || (n >= 60 && n <= 63)) || pick(n => n === 0) };
+    }
+    const named = /\/NAME\/([^/]+)/.exec(joined);
+    return { payee: named ? named[1].trim() : '', memo: lines.join(' ').replace(/\s+/g, ' ').trim() };
+  }
+
+  g.BankCSV = { isMT940, parseMT940, isCAMT, parseCAMT, decode, parseCSV, detectDelimiter, detectHeaderRow, guessColumns, parseDate, detectDateOrder,
+    detectDecimal, parseAmount, money, toTransactions, toQIF, toOFX, toCSV };
+})(window);
+</script>
+<script>
+(function () {
+  'use strict';
+  const B = window.BankCSV, $ = id => document.getElementById(id);
+  let text = '', rows = [], result = null;
+  const FIELDS = ['date', 'amount', 'debit', 'credit', 'direction', 'payee', 'memo'];
+
+  function load(t) {
+    text = t;
+    $('fatal').textContent = '';
+    $('camtnote').textContent = '';
+    $('skip').checked = false;
+    $('currency').value = 'USD';
+    $('balance').value = '';
+    let camt = null;
+    try {
+      if (B.isCAMT(t)) { camt = B.parseCAMT(t); camt.kind = 'CAMT.053'; rows = camt.rows; }
+      else if (B.isMT940(t)) { camt = B.parseMT940(t); camt.kind = 'MT940'; rows = camt.rows; }
+      else rows = t.trim() ? B.parseCSV(t, B.detectDelimiter(t)) : [];
+    }
+    catch (e) { rows = []; $('fatal').textContent = e.message; }
+    if (/^(PK\u0003\u0004|%PDF|\u00d0\u00cf\u0011)/.test(t)) {
+      rows = [];
+      $('fatal').textContent = 'This looks like an Excel or PDF file, not a CSV. Export CSV from your bank, or use "Save as CSV" in your spreadsheet.';
+    } else if (t.trim() && rows.length < 2 && !$('fatal').textContent) {
+      $('fatal').textContent = 'No data rows found. A header row and at least one transaction are needed.';
+    }
+    $('setup').hidden = rows.length < 2;
+    $('output').hidden = rows.length < 2;
+    if (rows.length < 2) return;
+    $('header').value = camt ? 1 : B.detectHeaderRow(rows) + 1;
+    columns();
+    if (!camt) return;
+    $('dateOrder').value = 'DMY'; // dates are year-first, so either setting reads them the same
+    $('decimal').value = '.';
+    $('currency').value = camt.currency;
+    $('balance').value = camt.closing;
+    $('camtnote').textContent = `Read as a ${camt.kind} statement.` +
+      (camt.skipped ? ` ${camt.skipped} entry(ies) not yet booked were left out.` : '') +
+      (camt.balanceCheck === 'ok' ? ' Opening balance plus entries matches the closing balance.' :
+       camt.balanceCheck === 'mismatch' ? ' WARNING: opening balance plus entries does not match the closing balance in this file. Check it against your statement before importing.' : '');
+    render();
+  }
+  function headerIndex() { return Math.max(0, Math.min(rows.length - 2, (Number($('header').value) || 1) - 1)); }
+  function columns() {
+    const head = rows[headerIndex()], guess = B.guessColumns(head);
+    for (const f of FIELDS) {
+      const s = $('col-' + f);
+      s.replaceChildren(new Option('(none)', -1), ...head.map((h, i) => new Option(h || 'column ' + (i + 1), i)));
+      s.value = guess[f];
+    }
+    formats();
+  }
+  function cols() { return Object.fromEntries(FIELDS.map(f => [f, Number($('col-' + f).value)])); }
+  function formats() {
+    const data = rows.slice(headerIndex() + 1), c = cols();
+    $('dateOrder').value = c.date >= 0 ? B.detectDateOrder(data.map(r => r[c.date] || '')) : '';
+    const money = [c.amount, c.debit, c.credit].filter(i => i >= 0);
+    $('decimal').value = B.detectDecimal(data.flatMap(r => money.map(i => r[i] || '')));
+    render();
+  }
+  function render() {
+    const c = cols(), data = rows.slice(headerIndex() + 1);
+    const need = [];
+    if (c.date < 0) need.push('choose the date column');
+    if (c.amount < 0 && c.debit < 0 && c.credit < 0) need.push('choose an amount column (or debit / credit columns)');
+    if (!$('dateOrder').value) need.push('say whether dates are day-first or month-first (the file does not settle it)');
+    if (!$('decimal').value) need.push('say which character is the decimal mark (the file does not settle it)');
+    result = need.length ? { tx: [], errors: [] } : B.toTransactions(data, {
+      cols: c, dateOrder: $('dateOrder').value, decimal: $('decimal').value, flip: $('flip').checked });
+    const { tx, errors } = result;
+    $('need').textContent = need.length ? 'Before converting: ' + need.join('; ') + '.' : '';
+    const sum = f => tx.filter(f).reduce((a, t) => a + t.cents, 0);
+    $('summary').textContent = tx.length ? `${tx.length} transactions. Money in ${B.money(sum(t => t.cents > 0))}, ` +
+      `money out ${B.money(sum(t => t.cents < 0))}, net ${B.money(sum(() => true))}. Check these against your statement.` : '';
+    const oneWay = tx.length > 1 && (tx.every(t => t.cents >= 0) || tx.every(t => t.cents <= 0));
+    $('oneway').textContent = oneWay ? 'Warning: every amount has the same sign. If your file marks money out in a separate ' +
+      'column (such as DR/CR), choose it as "Debit/credit mark" above. Otherwise check before importing.' : '';
+    $('errbox').hidden = !errors.length;
+    $('errcount').textContent = `${errors.length} row(s) could not be read and would be left out:`;
+    $('errors').replaceChildren(...errors.slice(0, 20).map(e => {
+      const li = document.createElement('li'); li.textContent = `data row ${e.row}, ${e.why}: ${e.text}`; return li; }));
+    $('preview').replaceChildren(...tx.slice(0, 15).map(t => {
+      const tr = document.createElement('tr');
+      for (const v of [t.date, B.money(t.cents), t.payee, t.memo]) { const td = document.createElement('td'); td.textContent = v; tr.append(td); }
+      return tr; }));
+    gate();
+  }
+  function gate() {
+    const ok = result && result.tx.length && (!result.errors.length || $('skip').checked);
+    for (const id of ['qif', 'ofx', 'csv']) $(id).disabled = !ok;
+  }
+  function save(name, body, mime) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([body], { type: mime }));
+    a.download = name; document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  $('file').addEventListener('change', async e => { const f = e.target.files[0]; if (f) load(B.decode(await f.arrayBuffer())); });
+  $('paste').addEventListener('input', e => load(e.target.value));
+  $('header').addEventListener('change', columns);
+  for (const f of FIELDS) $('col-' + f).addEventListener('change', formats);
+  for (const id of ['dateOrder', 'decimal', 'flip']) $(id).addEventListener('change', () => { $('skip').checked = false; render(); });
+  $('skip').addEventListener('change', gate);
+  $('qif').addEventListener('click', () => save('statement.qif', B.toQIF(result.tx, $('type').value), 'application/qif'));
+  $('csv').addEventListener('click', () => save('statement-clean.csv', B.toCSV(result.tx), 'text/csv'));
+  $('ofx').addEventListener('click', () => {
+    const bal = $('balance').value.trim();
+    const cents = bal ? B.parseAmount(bal, $('decimal').value) : 0;
+    if (cents === null) { $('need').textContent = 'The closing balance is not a readable number.'; return; }
+    save('statement.ofx', B.toOFX(result.tx, { type: $('type').value, currency: $('currency').value.trim().toUpperCase(),
+      account: $('account').value.trim(), bank: $('bank').value.trim(), balance: cents }), 'application/x-ofx');
+  });
+})();
+</script>
+</body>
+</html>

@@ -26,3 +26,7 @@ Reads MT940 text statements (one account and currency per file) and checks openi
 ## CAMT.053 input
 
 Also reads CAMT.053 (ISO 20022 XML) statements: booked entries only, one account and currency per file, a batch booking stays one line. If the file has opening and closing balances, the page checks that they agree with the entries. Tested with made-up and publicly posted sample files so far.
+
+## Offline use
+
+`offline.html` is the whole converter in one file. After changing the page or scripts, run `python3 build_offline.py` (test.py fails if it is stale).
