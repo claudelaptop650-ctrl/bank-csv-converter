@@ -88,6 +88,9 @@ with sync_playwright() as p:
     pg.set_viewport_size({'width': 900, 'height': 1100})
     pg.fill('#paste', SAMPLE)
     pg.screenshot(path='/tmp/bankcsv.png', full_page=True)
+    pg.set_viewport_size({'width': 360, 'height': 740})
+    pg.fill('#paste', 'Date,Description,Amount\n2026-01-02,' + 'X' * 60 + ',-1234567.50\n')
+    assert pg.evaluate('document.documentElement.scrollWidth') <= 360, 'page scrolls sideways on a phone'
     b.close()
 srv.shutdown()
 print('all tests passed')
