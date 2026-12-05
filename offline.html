@@ -49,6 +49,7 @@ Free, no sign-up. <strong>Your file is read inside your browser and is not uploa
 <h2>Good to know</h2>
 <ul>
 <li>ING (Netherlands) CSV with an "Af Bij" column: the columns are picked automatically. Tested with made-up rows in the layout open-source ING converters expect, not with a live export.</li>
+<li>PayPal activity CSV (Gross / Fee / Net): Net is used, so amounts are after fees and fees are not listed separately. Pending and "Memo" rows are flagged, not removed. Monzo-style CSV: the Name column is used as payee. Both were built from published column names and tested with made-up rows, not live exports.</li>
 <li>CAMT.053 support is new and has been tested with made-up and publicly posted sample files, not with a live export from your bank. One account and currency per file; a batch booking stays one line.</li>
 <li>MT940 download is new. It needs the account number, currency and closing balance; the opening balance is worked out from them. Accented letters are simplified, long descriptions are cut at 390 characters, and every entry gets a generic type code. A sample was read correctly by the AqBanking importer and the Python mt-940 library; it has not been tried in accounting software.</li>
 <li>MT940 support is new and has been tested with made-up and publicly posted sample files only. Banks vary in how they write the description lines, so check the payee column.</li>
