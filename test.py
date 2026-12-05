@@ -70,6 +70,11 @@ with sync_playwright() as p:
     assert 'net -1234.56' in pg.inner_text('#summary') and 'Miete' in pg.inner_text('#preview')
     pg.fill('#paste', 'Date,Amount\n01/02/2026,5.00\n')
     assert 'day-first' in pg.inner_text('#need') and pg.is_disabled('#qif')
+    for enc in ('utf-16', 'utf-8-sig', 'cp1252'):
+        pg.fill('#paste', '')
+        pg.set_input_files('#file', files=[{'name': enc + '.csv', 'mimeType': 'text/csv',
+            'buffer': 'Date,Description,Amount\n2026-01-02,Café,-1.50\n'.encode(enc)}])
+        pg.wait_for_function("document.querySelector('#preview').innerText.includes('Café')", timeout=5000)
     assert not errors, errors
     pg.set_viewport_size({'width': 900, 'height': 1100})
     pg.fill('#paste', SAMPLE)
