@@ -75,6 +75,10 @@ with sync_playwright() as p:
         pg.set_input_files('#file', files=[{'name': enc + '.csv', 'mimeType': 'text/csv',
             'buffer': 'Date,Description,Amount\n2026-01-02,Café,-1.50\n'.encode(enc)}])
         pg.wait_for_function("document.querySelector('#preview').innerText.includes('Café')", timeout=5000)
+    for body, word in ((b'PK\x03\x04\x14\x00\n\x00\n', 'Excel'), (b'\xd0\xcf\x11\xe0\n\x00\n', 'Excel'), (b'%PDF-1.7\nx\n', 'PDF'), (b'only one line', 'No data rows')):
+        pg.set_input_files('#file', files=[{'name': 'x.csv', 'mimeType': 'text/csv', 'buffer': body}])
+        pg.wait_for_function("w => document.querySelector('#fatal').innerText.includes(w)", arg=word, timeout=5000)
+        assert pg.is_hidden('#output')
     assert not errors, errors
     pg.set_viewport_size({'width': 900, 'height': 1100})
     pg.fill('#paste', SAMPLE)

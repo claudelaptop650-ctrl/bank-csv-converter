@@ -9,6 +9,12 @@
     $('fatal').textContent = '';
     try { rows = t.trim() ? B.parseCSV(t, B.detectDelimiter(t)) : []; }
     catch (e) { rows = []; $('fatal').textContent = e.message; }
+    if (/^(PK\u0003\u0004|%PDF|\u00d0\u00cf\u0011)/.test(t)) {
+      rows = [];
+      $('fatal').textContent = 'This looks like an Excel or PDF file, not a CSV. Export CSV from your bank, or use "Save as CSV" in your spreadsheet.';
+    } else if (t.trim() && rows.length < 2 && !$('fatal').textContent) {
+      $('fatal').textContent = 'No data rows found. A header row and at least one transaction are needed.';
+    }
     $('setup').hidden = rows.length < 2;
     $('output').hidden = rows.length < 2;
     if (rows.length < 2) return;
