@@ -32,6 +32,11 @@
     // A header such as "Bedrag (EUR)" names the currency.
     const named = /(?:amount|betrag|bedrag|montant|importe)\b.*\((EUR|GBP|USD|CHF|SEK|NOK|DKK|PLN|CAD|AUD)\)/i.exec(rows[headerIndex()].join('|'));
     if (!camt && named) $('currency').value = named[1].toUpperCase();
+    // Or a currency column that holds the same 3-letter code on every row.
+    const at = rows[headerIndex()].findIndex(h => /^(currency|währung|waehrung|devise|divisa|moneda|munt|valuta)$/i.test(h));
+    const codes = new Set(at < 0 ? [] : rows.slice(headerIndex() + 1).map(r => (r[at] || '').toUpperCase()).filter(Boolean));
+    if (!camt && codes.size === 1 && /^[A-Z]{3}$/.test([...codes][0])) $('currency').value = [...codes][0];
+    if (!camt && codes.size > 1) $('camtnote').textContent = 'WARNING: this file holds more than one currency. The output can name only one; export one currency at a time.';
     if (!camt) return;
     $('dateOrder').value = 'DMY'; // dates are year-first, so either setting reads them the same
     $('decimal').value = '.';

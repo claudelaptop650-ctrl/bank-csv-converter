@@ -80,6 +80,10 @@ with sync_playwright() as p:
     assert 'net 1196.50' in pg.inner_text('#summary'), pg.inner_text('#output')
     assert 'Bakker' in pg.inner_text('#preview') and 'salaris' in pg.inner_text('#preview')
     assert pg.input_value('#currency') == 'EUR'
+    pg.fill('#paste', 'Buchungstag;Valutadatum;Verwendungszweck;Betrag;Waehrung\n31.01.26;31.01.26;Miete;-5,00;EUR\n')
+    assert pg.input_value('#currency') == 'EUR' and pg.inner_text('#camtnote') == ''
+    pg.fill('#paste', 'Date,Amount,Currency\n2026-01-31,5.00,GBP\n2026-01-31,6.00,EUR\n')
+    assert pg.input_value('#currency') == 'USD' and 'more than one currency' in pg.inner_text('#camtnote')
     pg.fill('#paste', 'Date,Amount\n01/02/2026,5.00\n')
     assert 'day-first' in pg.inner_text('#need') and pg.is_disabled('#qif')
     for enc in ('utf-16', 'utf-8-sig', 'cp1252'):
