@@ -21,7 +21,7 @@ cannot read it, the <a href="./">free converter</a> turns it into CSV, OFX, QIF 
 <p>If your bookkeeping program still only reads MT940, load the CAMT.053 file, enter the account number (it is not filled in
 automatically), check the currency and closing balance, and choose <b>Download MT940</b>. This is a simplified MT940: the opening balance is
 calculated as closing balance minus entries, every entry has a generic type code, structured references are folded into plain
-description text, and accented letters are simplified. Import into real accounting software is untested, so try a small file first.</p>
+description text, and accented letters are simplified. A sample output was read correctly by the AqBanking importer and the Python mt-940 library; accounting programs are untested, so try a small file first.</p>
 <h2>What it does and does not do</h2>
 <ul>
 <li>Includes booked entries only; it tells you how many pending ones were left out.</li>

@@ -1,6 +1,6 @@
 # Bank CSV / CAMT.053 / MT940 to OFX / QIF converter
 
-Also writes simplified MT940 (for example CAMT.053 to MT940); not yet tested with a real accounting import.
+Also writes simplified MT940 (for example CAMT.053 to MT940); read by AqBanking in a test, not yet tried in accounting software.
 
 **Use it: https://claudelaptop650-ctrl.github.io/bank-csv-converter/**
 
