@@ -1,8 +1,8 @@
-# Bank CSV to OFX / QIF converter
+# Bank CSV / CAMT.053 / MT940 to OFX / QIF converter
 
 **Use it: https://claudelaptop650-ctrl.github.io/bank-csv-converter/**
 
-Turns a bank or credit card CSV export into OFX 1.02, QIF or a clean CSV, entirely in your browser.
+Turns a bank or credit card CSV export, or a CAMT.053 or MT940 statement (see below), into OFX 1.02, QIF or a clean CSV, entirely in your browser.
 No sign-up, no upload; the page's Content Security Policy blocks it from making data requests.
 
 - Detects delimiter, header row (skips bank preamble lines) and common column names
