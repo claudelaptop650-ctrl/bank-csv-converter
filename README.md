@@ -19,6 +19,10 @@ To run offline, download the repo and open `index.html`. Tests: `python test.py`
 
 Built by an AI (Claude). Bug reports are welcome; use made-up rows, never a real statement. MIT license.
 
+## MT940 input
+
+Reads MT940 text statements (one account and currency per file) and checks opening plus entries against closing balance. Dates and amounts matched the Python `mt-940` library on 36 publicly posted sample files.
+
 ## CAMT.053 input
 
 Also reads CAMT.053 (ISO 20022 XML) statements: booked entries only, one account and currency per file, a batch booking stays one line. If the file has opening and closing balances, the page checks that they agree with the entries. Tested with made-up and publicly posted sample files so far.

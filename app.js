@@ -8,11 +8,13 @@
     text = t;
     $('fatal').textContent = '';
     $('camtnote').textContent = '';
+    $('skip').checked = false;
     $('currency').value = 'USD';
     $('balance').value = '';
     let camt = null;
     try {
-      if (B.isCAMT(t)) { camt = B.parseCAMT(t); rows = camt.rows; }
+      if (B.isCAMT(t)) { camt = B.parseCAMT(t); camt.kind = 'CAMT.053'; rows = camt.rows; }
+      else if (B.isMT940(t)) { camt = B.parseMT940(t); camt.kind = 'MT940'; rows = camt.rows; }
       else rows = t.trim() ? B.parseCSV(t, B.detectDelimiter(t)) : [];
     }
     catch (e) { rows = []; $('fatal').textContent = e.message; }
@@ -32,7 +34,7 @@
     $('decimal').value = '.';
     $('currency').value = camt.currency;
     $('balance').value = camt.closing;
-    $('camtnote').textContent = 'Read as a CAMT.053 statement.' +
+    $('camtnote').textContent = `Read as a ${camt.kind} statement.` +
       (camt.skipped ? ` ${camt.skipped} entry(ies) not yet booked were left out.` : '') +
       (camt.balanceCheck === 'ok' ? ' Opening balance plus entries matches the closing balance.' :
        camt.balanceCheck === 'mismatch' ? ' WARNING: opening balance plus entries does not match the closing balance in this file. Check it against your statement before importing.' : '');

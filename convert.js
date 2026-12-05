@@ -271,6 +271,78 @@
     return m ? m[1] + '.' + (m[2] || '').padEnd(2, '0') : s;
   }
 
-  g.BankCSV = { isCAMT, parseCAMT, decode, parseCSV, detectDelimiter, detectHeaderRow, guessColumns, parseDate, detectDateOrder,
+  // MT940 (SWIFT text statement) -> the same shape parseCAMT returns.
+  function isMT940(text) { return /^:20:/m.test(text) && /^:6[02][FM]:/m.test(text); }
+  function parseMT940(text) {
+    const fields = [];
+    let open = false;
+    for (const line of text.split(/\r\n|\r|\n/)) {
+      const m = /^:(\d\d[A-Z]?):(.*)$/.exec(line);
+      if (m) { fields.push({ tag: m[1], lines: [m[2]] }); open = true; }
+      else if (/^(-|\{)/.test(line) && (/^-\}?\s*(\{.*)?$/.test(line) || /^\{\d:/.test(line))) open = false; // message envelope
+      else if (open && line) fields[fields.length - 1].lines.push(line);
+    }
+    const num = s => { const m = /^(\d+),(\d{0,2})$/.exec(s); return m ? Number(m[1]) * 100 + Number((m[2] + '00').slice(0, 2)) : NaN; };
+    const plain = c => (c < 0 ? '-' : '') + (Math.abs(c) / 100).toFixed(2);
+    const rows = [['Date', 'Amount', 'Payee', 'Memo']], accounts = new Set(), currencies = new Set();
+    let opening = null, sum = 0, checked = 0, off = 0, statements = 0, closing = '', last = null;
+    for (const f of fields) {
+      const first = f.lines[0].trim();
+      if (f.tag === '20') { statements++; opening = null; sum = 0; last = null; }
+      else if (f.tag === '25') accounts.add(first);
+      else if (/^6[02][FM]$/.test(f.tag)) {
+        const m = /^([CD])\d{6}([A-Z]{3})([\d,]+)$/.exec(first);
+        if (!m) throw new Error('A balance line in this MT940 file could not be read.');
+        currencies.add(m[2]);
+        const cents = num(m[3]) * (m[1] === 'D' ? -1 : 1);
+        if (f.tag[1] === '0') { opening = cents; sum = 0; }
+        else {
+          closing = plain(cents);
+          const gap = cents - opening - sum;
+          if (opening !== null && Number.isFinite(gap)) { checked++; if (gap !== 0) off++; }
+        }
+        last = null;
+      } else if (f.tag === '61') {
+        // value date, optional booking date, C/D/RC/RD, optional funds letter, amount, type code, reference
+        const m = /^(\d{6})(\d{4}| {4})?(R?[CD])[A-Z]?(\d+,\d{0,2})(?:[A-Z][A-Z0-9]{3})?(.*)$/.exec(first);
+        if (!m) { rows.push(['?', '?', first, '']); sum = NaN; last = null; continue; }
+        const cents = num(m[4]) * (m[3] === 'C' || m[3] === 'RD' ? 1 : -1);
+        sum += cents;
+        const ref = m[5].split('//')[0].replace(/^NONREF$/, '');
+        last = [mtDate(m[1], m[2]), plain(cents), f.lines.slice(1).join(' ').trim() || ref, ''];
+        rows.push(last);
+      } else if (f.tag === '86' && last) {
+        const info = mtInfo(f.lines);
+        if (info.payee) { last[2] = info.payee; last[3] = info.memo; }
+        else if (info.memo) { last[2] = info.memo; last[3] = ''; }
+        last = null;
+      }
+    }
+    if (accounts.size > 1 || currencies.size > 1) throw new Error('This file holds more than one account or currency. Export one account at a time.');
+    const balanceCheck = off ? 'mismatch' : checked && checked === statements ? 'ok' : '';
+    return { rows, skipped: 0, closing, balanceCheck, currency: [...currencies][0] || '' };
+  }
+  function mtDate(value, booked) {
+    let year = 2000 + Number(value.slice(0, 2));
+    booked = (booked || '').trim();
+    const md = booked || value.slice(2);
+    if (booked) { // the booking date has no year: it may fall across New Year from the value date
+      const gap = Number(booked.slice(0, 2)) - Number(value.slice(2, 4));
+      if (gap > 6) year--; else if (gap < -6) year++;
+    }
+    return `${year}-${md.slice(0, 2)}-${md.slice(2)}`;
+  }
+  function mtInfo(lines) {
+    const joined = lines.join('');
+    if (/^\d{3}\?\d\d/.test(joined)) { // German structured form: ?20-29, ?60-63 purpose, ?32-33 name
+      const parts = joined.split(/\?(?=\d\d)/).slice(1).map(p => [Number(p.slice(0, 2)), p.slice(2)]);
+      const pick = test => parts.filter(p => test(p[0])).map(p => p[1]).join('').trim();
+      return { payee: pick(n => n === 32 || n === 33), memo: pick(n => (n >= 20 && n <= 29) || (n >= 60 && n <= 63)) || pick(n => n === 0) };
+    }
+    const named = /\/NAME\/([^/]+)/.exec(joined);
+    return { payee: named ? named[1].trim() : '', memo: lines.join(' ').replace(/\s+/g, ' ').trim() };
+  }
+
+  g.BankCSV = { isMT940, parseMT940, isCAMT, parseCAMT, decode, parseCSV, detectDelimiter, detectHeaderRow, guessColumns, parseDate, detectDateOrder,
     detectDecimal, parseAmount, money, toTransactions, toQIF, toOFX, toCSV };
 })(window);

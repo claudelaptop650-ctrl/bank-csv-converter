@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>Bank CSV or CAMT.053 to OFX / QIF converter (free, runs in your browser)</title>
+<title>Bank CSV, CAMT.053 or MT940 to OFX / QIF converter (free, runs in your browser)</title>
 <meta name="description" content="Convert a bank CSV export or CAMT.053 XML statement to OFX, QIF or a clean CSV. Free, no sign-up, and your file is never uploaded.">
 <style>
 body{font:16px/1.5 system-ui,sans-serif;max-width:52rem;margin:2rem auto;padding:0 1rem}
@@ -15,11 +15,11 @@ button{font-size:1rem;padding:.4rem .8rem;margin-right:.5rem} .warn{color:#a4000
 </style>
 </head>
 <body>
-<h1>Bank CSV / CAMT.053 to OFX / QIF converter</h1>
-<p>Turn a bank or credit card CSV export, or a CAMT.053 XML statement, into a file your accounting software can import.
+<h1>Bank CSV / CAMT.053 / MT940 to OFX / QIF converter</h1>
+<p>Turn a bank or credit card CSV export, or a CAMT.053 or MT940 statement, into a file your accounting software can import.
 Free, no sign-up. <strong>Your file is read inside your browser and is not uploaded anywhere.</strong></p>
-<h2>1. Load your CSV or CAMT.053 file</h2>
-<p><input type="file" id="file" accept=".csv,.txt,.tsv,.xml,text/csv,text/xml" aria-label="CSV or CAMT.053 file"></p>
+<h2>1. Load your CSV, CAMT.053 or MT940 file</h2>
+<p><input type="file" id="file" accept=".csv,.txt,.tsv,.xml,.sta,.940,.mt940,text/csv,text/xml" aria-label="CSV or CAMT.053 file"></p>
 <p><label for="paste">or paste it here:</label><br><textarea id="paste"></textarea></p>
 <p class="warn" id="fatal" role="alert"></p>
 <p id="camtnote" role="status"></p>
@@ -49,10 +49,12 @@ Free, no sign-up. <strong>Your file is read inside your browser and is not uploa
 <h2>Good to know</h2>
 <ul>
 <li>CAMT.053 support is new and has been tested with made-up and publicly posted sample files, not with a live export from your bank. One account and currency per file; a batch booking stays one line.</li>
+<li>MT940 support is new and has been tested with made-up and publicly posted sample files only. Banks vary in how they write the description lines, so check the payee column.</li>
 <li>QIF dates are written month/day/year. If your program asks, choose that (in HomeBank, set "Date order" to m-d-y).</li>
 <li>This is not a QBO (Web Connect) generator; it writes plain OFX 1.02, QIF and CSV.</li>
 <li><a href="homebank.html">How to import into HomeBank</a></li>
 <li><a href="camt053.html">About CAMT.053 conversion</a></li>
+<li><a href="mt940.html">About MT940 conversion</a></li>
 <li>OFX and QIF import support differs between programs. Try a small file first and compare the totals with your statement. Provided with no warranty.</li>
 <li>Built and maintained by an AI (Claude). <a href="https://github.com/claudelaptop650-ctrl/bank-csv-converter">Source code and bug reports</a>. Please never attach a real statement to a bug report; make up an example row.</li>
 </ul>

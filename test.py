@@ -118,6 +118,24 @@ with sync_playwright() as p:
     assert 'more than one account' in pg.inner_text('#fatal') and pg.is_hidden('#output')
     feed(camt(entry('1.00', 'CRDT', ''))[:-20])
     assert 'damaged' in pg.inner_text('#fatal')
+    mt = ('{1:F01X}{4:\n:20:A\n:25:ACC1\n:60F:C251231EUR100,00\n'
+          ':61:2512310102DR12,50NTRFNONREF//B1\n:86:166?00SEPA?20Miete Jan?21uar?32Hans M?33üller\n'
+          ':61:260102C5,NMSCREF2\n:86:/TRTP/X/NAME/Acme BV/REMI/inv 1\n:61:260103RC1,00NMSC\nreversal\n'
+          ':62F:C260103EUR91,50\n-}\n')
+    feed(mt)
+    note, shown = pg.inner_text('#camtnote'), pg.inner_text('#preview')
+    assert 'MT940' in note and 'matches the closing' in note, note
+    assert '3 transactions' in pg.inner_text('#summary') and 'net -8.50' in pg.inner_text('#summary'), shown
+    assert all(w in shown for w in ('2026-01-02', 'Hans Müller', 'Miete Januar', 'Acme BV', 'reversal')), shown
+    assert pg.input_value('#currency') == 'EUR' and pg.input_value('#balance') == '91.50'
+    feed(mt.replace('EUR91,50', 'EUR91,51'))
+    assert 'does not match' in pg.inner_text('#camtnote')
+    feed(mt.replace(':61:260102C5,', ':61:garbage'))
+    assert pg.is_disabled('#ofx') and 'matches the closing' not in pg.inner_text('#camtnote').replace('does not match', '')
+    feed(mt.replace(':61:260102C5,', ':61:260102    RCR5,'))
+    assert 'net -18.50' in pg.inner_text('#summary') and '2026-01-02' in pg.inner_text('#preview')
+    feed(mt + ':20:B\n:25:ACC2\n:60F:C260103EUR1,\n:62F:C260103EUR1,\n')
+    assert 'more than one account' in pg.inner_text('#fatal')
     feed('Date,Amount\n2026-01-02,5.00\n')
     assert pg.input_value('#currency') == 'USD' and pg.inner_text('#camtnote') == ''
     assert not errors, errors
