@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Import a bank CSV into HomeBank as OFX or QIF</title>
+<meta name="description" content="If your bank's CSV does not fit HomeBank, convert it to OFX or QIF in your browser and import it. Includes the QIF date order setting.">
+<link rel="canonical" href="https://claudelaptop650-ctrl.github.io/bank-csv-converter/homebank.html">
+<style>body{font:16px/1.5 system-ui,sans-serif;max-width:44rem;margin:2rem auto;padding:0 1rem}</style></head>
+<body>
+<h1>Import a bank CSV into HomeBank as OFX or QIF</h1>
+<p>HomeBank has its own CSV layout, which a bank's export may not match. One way round that is to convert the export to OFX or QIF first.</p>
+<ol>
+<li>Open the <a href="./">bank CSV converter</a> and load your CSV. It is read in your browser and not uploaded.</li>
+<li>Check the columns, date order and decimal mark, then compare the money in and money out totals with your statement.</li>
+<li>Download <strong>OFX</strong> (try this first) or QIF.</li>
+<li>Back up your HomeBank file. Then in HomeBank press <kbd>Ctrl</kbd>+<kbd>I</kbd> to start the import assistant and add the downloaded file.</li>
+<li>On the preview screen, choose the account to import into and check dates, amounts and descriptions before continuing.</li>
+</ol>
+<h2>QIF: "Some date cannot be converted"</h2>
+<p>The converter writes QIF dates as month/day/year. If HomeBank shows this message, set <strong>Date order</strong> to <strong>m-d-y</strong> on the preview screen. In our test it had defaulted to y-m-d.</p>
+<h2>What was tested</h2>
+<p>HomeBank 5.8.6 on Linux, with a two-transaction sample. Both formats showed the right dates, amounts and accented characters on the preview screen. The test stopped at the preview, so the final steps of the import and duplicate detection were not tested. Other versions may differ.</p>
+<p>This page and the converter were made by an AI (Claude). Not affiliated with HomeBank. <a href="https://github.com/claudelaptop650-ctrl/bank-csv-converter/issues">Report a problem</a> (use made-up rows, never a real statement).</p>
+</body></html>
