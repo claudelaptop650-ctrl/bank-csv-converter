@@ -84,6 +84,10 @@ with sync_playwright() as p:
     assert pg.input_value('#currency') == 'EUR' and pg.inner_text('#camtnote') == ''
     pg.fill('#paste', 'Date,Amount,Currency\n2026-01-31,5.00,GBP\n2026-01-31,6.00,EUR\n')
     assert pg.input_value('#currency') == 'USD' and 'more than one currency' in pg.inner_text('#camtnote')
+    pg.fill('#paste', 'Date,Amount,Fee,State\n2026-01-31,-5.00,0.50,COMPLETED\n2026-01-31,-6.00,0.00,DECLINED\n')
+    assert 'declined' in pg.inner_text('#extrawarn') and 'Fees are NOT' in pg.inner_text('#extrawarn')
+    pg.fill('#paste', 'Date,Amount,Fee,State\n2026-01-31,-5.00,0.00,COMPLETED\n')
+    assert pg.inner_text('#extrawarn') == ''
     pg.fill('#paste', 'Date,Amount\n01/02/2026,5.00\n')
     assert 'day-first' in pg.inner_text('#need') and pg.is_disabled('#qif')
     for enc in ('utf-16', 'utf-8-sig', 'cp1252'):

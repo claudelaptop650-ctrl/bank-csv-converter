@@ -80,6 +80,16 @@
     const sum = f => tx.filter(f).reduce((a, t) => a + t.cents, 0);
     $('summary').textContent = tx.length ? `${tx.length} transactions. Money in ${B.money(sum(t => t.cents > 0))}, ` +
       `money out ${B.money(sum(t => t.cents < 0))}, net ${B.money(sum(() => true))}. Check these against your statement.` : '';
+    // Things the conversion does not act on but that would make totals wrong: say so.
+    const head = rows[headerIndex()], warn = [];
+    head.forEach((h, i) => {
+      const values = data.map(r => (r[i] || '').trim());
+      if (/^(status|state)$/i.test(h) && values.some(v => /pending|declined|reverted|failed|cancell?ed|rejected/i.test(v)))
+        warn.push(`Warning: the "${h}" column marks some rows as pending, declined or similar. They are NOT left out; remove them from the file first if they did not happen.`);
+      if (/^fees?$/i.test(h) && values.some(v => /[1-9]/.test(v)))
+        warn.push(`Warning: the "${h}" column has non-zero values. Fees are NOT added to the amounts.`);
+    });
+    $('extrawarn').textContent = tx.length ? warn.join(' ') : '';
     const oneWay = tx.length > 1 && (tx.every(t => t.cents >= 0) || tx.every(t => t.cents <= 0));
     $('oneway').textContent = oneWay ? 'Warning: every amount has the same sign. If your file marks money out in a separate ' +
       'column (such as DR/CR), choose it as "Debit/credit mark" above. Otherwise check before importing.' : '';

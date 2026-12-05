@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-b1iCUz/7mLHe2AxMDf4Z+JbOml0EsfUD7J5gT4OOnZQ=' 'sha256-cnkzcauw3BkwxD4T9aEruuyIyCVPJ+4lNsMiy0KHGUA='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-b1iCUz/7mLHe2AxMDf4Z+JbOml0EsfUD7J5gT4OOnZQ=' 'sha256-2Eq1oDPDiFWAg4N3HHAQ9B0p406E8s6RlxbB6uargEg='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>Bank CSV, CAMT.053 or MT940 to OFX / QIF converter (free, runs in your browser)</title>
 <meta name="description" content="Convert a bank CSV export or CAMT.053 XML statement to OFX, QIF or a clean CSV. Free, no sign-up, and your file is never uploaded.">
 <style>
@@ -35,7 +35,7 @@ Free, no sign-up. <strong>Your file is read inside your browser and is not uploa
 <h2>3. Check and download</h2>
 <p class="warn" id="need" role="alert"></p>
 <p id="summary"></p>
-<p class="warn" id="oneway" role="alert"></p>
+<p class="warn" id="oneway" role="alert"></p><p class="warn" id="extrawarn" role="alert"></p>
 <div id="errbox" class="warn" hidden><p id="errcount"></p><ul id="errors"></ul><label><input type="checkbox" id="skip"> Leave those rows out and convert the rest</label></div>
 <div class="scroll"><table><thead><tr><th>Date</th><th>Amount</th><th>Payee</th><th>Memo</th></tr></thead><tbody id="preview"></tbody></table></div>
 <p>The preview shows the first 15 rows.</p>
@@ -522,6 +522,16 @@ Free, no sign-up. <strong>Your file is read inside your browser and is not uploa
     const sum = f => tx.filter(f).reduce((a, t) => a + t.cents, 0);
     $('summary').textContent = tx.length ? `${tx.length} transactions. Money in ${B.money(sum(t => t.cents > 0))}, ` +
       `money out ${B.money(sum(t => t.cents < 0))}, net ${B.money(sum(() => true))}. Check these against your statement.` : '';
+    // Things the conversion does not act on but that would make totals wrong: say so.
+    const head = rows[headerIndex()], warn = [];
+    head.forEach((h, i) => {
+      const values = data.map(r => (r[i] || '').trim());
+      if (/^(status|state)$/i.test(h) && values.some(v => /pending|declined|reverted|failed|cancell?ed|rejected/i.test(v)))
+        warn.push(`Warning: the "${h}" column marks some rows as pending, declined or similar. They are NOT left out; remove them from the file first if they did not happen.`);
+      if (/^fees?$/i.test(h) && values.some(v => /[1-9]/.test(v)))
+        warn.push(`Warning: the "${h}" column has non-zero values. Fees are NOT added to the amounts.`);
+    });
+    $('extrawarn').textContent = tx.length ? warn.join(' ') : '';
     const oneWay = tx.length > 1 && (tx.every(t => t.cents >= 0) || tx.every(t => t.cents <= 0));
     $('oneway').textContent = oneWay ? 'Warning: every amount has the same sign. If your file marks money out in a separate ' +
       'column (such as DR/CR), choose it as "Debit/credit mark" above. Otherwise check before importing.' : '';
