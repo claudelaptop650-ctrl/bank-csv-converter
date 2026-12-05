@@ -215,6 +215,52 @@
     return 'Date,Amount,Payee,Description\r\n' +
       tx.map(t => [t.date, money(t.cents), q(t.payee), q(t.memo)].join(',')).join('\r\n') + '\r\n';
   }
-  g.BankCSV = { decode, parseCSV, detectDelimiter, detectHeaderRow, guessColumns, parseDate, detectDateOrder,
+  // CAMT.053 (ISO 20022 XML statement) -> the same header + rows shape a CSV gives.
+  function isCAMT(text) { return /^\s*</.test(text) && /camt\.05\d|BkToCstmr/.test(text); }
+  function parseCAMT(text) {
+    const doc = new DOMParser().parseFromString(text.trim(), 'application/xml');
+    if (doc.getElementsByTagName('parsererror').length) throw new Error('This XML file is damaged and could not be read.');
+    const kids = (el, name) => el ? Array.from(el.children).filter(c => c.localName === name) : [];
+    const at = (el, path) => path.split('/').reduce((e, n) => kids(e, n)[0], el);
+    const val = (el, path) => { const e = at(el, path); return e ? e.textContent.replace(/\s+/g, ' ').trim() : ''; };
+    const stmts = kids(at(doc.documentElement, 'BkToCstmrStmt'), 'Stmt');
+    if (!stmts.length) throw new Error('Only CAMT.053 statements are supported (not CAMT.052 or CAMT.054).');
+    const rows = [['Date', 'Amount', 'Payee', 'Memo']], accounts = new Set(), currencies = new Set();
+    let skipped = 0, closing = '';
+    for (const st of stmts) {
+      accounts.add(val(st, 'Acct/Id/IBAN') || val(st, 'Acct/Id/Othr/Id'));
+      for (const bal of kids(st, 'Bal')) {
+        if (val(bal, 'Tp/CdOrPrtry/Cd') === 'CLBD') closing = (val(bal, 'CdtDbtInd') === 'DBIT' ? '-' : '') + twoPlaces(val(bal, 'Amt'));
+      }
+      for (const n of kids(st, 'Ntry')) {
+        const status = val(n, 'Sts/Cd') || val(n, 'Sts');
+        if (status && status !== 'BOOK') { skipped++; continue; }
+        const amt = at(n, 'Amt'), way = val(n, 'CdtDbtInd');
+        if (amt && amt.getAttribute('Ccy')) currencies.add(amt.getAttribute('Ccy'));
+        const details = kids(n, 'NtryDtls').flatMap(d => kids(d, 'TxDtls'));
+        const memo = [];
+        let payee = '';
+        if (details.length === 1) {
+          const who = way === 'DBIT' ? 'Cdtr' : 'Dbtr', parties = at(details[0], 'RltdPties');
+          payee = val(parties, who + '/Nm') || val(parties, who + '/Pty/Nm');
+          memo.push(...kids(at(details[0], 'RmtInf'), 'Ustrd').map(u => u.textContent.trim()),
+            val(details[0], 'RmtInf/Strd/CdtrRefInf/Ref'));
+        } else if (details.length > 1) memo.push('Batch of ' + details.length);
+        const note = val(n, 'AddtlNtryInf'), words = memo.filter(Boolean).join(' ');
+        // A missing or unknown direction leaves the amount unreadable, so the row is reported, not guessed.
+        const amount = way === 'CRDT' ? twoPlaces(val(n, 'Amt')) : way === 'DBIT' ? '-' + twoPlaces(val(n, 'Amt')) : '?';
+        const date = (val(n, 'BookgDt/Dt') || val(n, 'BookgDt/DtTm') || val(n, 'ValDt/Dt')).slice(0, 10);
+        rows.push([date, amount, payee || note || words, payee ? [words, note].filter(Boolean).join(' ') : (note ? words : '')]);
+      }
+    }
+    if (accounts.size > 1 || currencies.size > 1) throw new Error('This file holds more than one account or currency. Export one account at a time.');
+    return { rows, skipped, closing, currency: [...currencies][0] || '' };
+  }
+  function twoPlaces(s) { // "5" -> "5.00", "1.50000" -> "1.50"; real extra precision is left to be rejected
+    const m = /^(\d+)(?:\.(\d*?)0*)?$/.exec(s);
+    return m ? m[1] + '.' + (m[2] || '').padEnd(2, '0') : s;
+  }
+
+  g.BankCSV = { isCAMT, parseCAMT, decode, parseCSV, detectDelimiter, detectHeaderRow, guessColumns, parseDate, detectDateOrder,
     detectDecimal, parseAmount, money, toTransactions, toQIF, toOFX, toCSV };
 })(window);

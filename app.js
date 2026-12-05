@@ -7,7 +7,14 @@
   function load(t) {
     text = t;
     $('fatal').textContent = '';
-    try { rows = t.trim() ? B.parseCSV(t, B.detectDelimiter(t)) : []; }
+    $('camtnote').textContent = '';
+    $('currency').value = 'USD';
+    $('balance').value = '';
+    let camt = null;
+    try {
+      if (B.isCAMT(t)) { camt = B.parseCAMT(t); rows = camt.rows; }
+      else rows = t.trim() ? B.parseCSV(t, B.detectDelimiter(t)) : [];
+    }
     catch (e) { rows = []; $('fatal').textContent = e.message; }
     if (/^(PK\u0003\u0004|%PDF|\u00d0\u00cf\u0011)/.test(t)) {
       rows = [];
@@ -18,8 +25,16 @@
     $('setup').hidden = rows.length < 2;
     $('output').hidden = rows.length < 2;
     if (rows.length < 2) return;
-    $('header').value = B.detectHeaderRow(rows) + 1;
+    $('header').value = camt ? 1 : B.detectHeaderRow(rows) + 1;
     columns();
+    if (!camt) return;
+    $('dateOrder').value = 'DMY'; // dates are year-first, so either setting reads them the same
+    $('decimal').value = '.';
+    $('currency').value = camt.currency;
+    $('balance').value = camt.closing;
+    $('camtnote').textContent = 'Read as a CAMT.053 statement.' +
+      (camt.skipped ? ` ${camt.skipped} entry(ies) not yet booked were left out.` : '');
+    render();
   }
   function headerIndex() { return Math.max(0, Math.min(rows.length - 2, (Number($('header').value) || 1) - 1)); }
   function columns() {

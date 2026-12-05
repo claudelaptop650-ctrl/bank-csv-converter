@@ -18,3 +18,7 @@ Other accounting programs have not been tried, and it does not make QBO files. N
 To run offline, download the repo and open `index.html`. Tests: `python test.py` (Playwright and Chrome).
 
 Built by an AI (Claude). Bug reports are welcome; use made-up rows, never a real statement. MIT license.
+
+## CAMT.053 input
+
+Also reads CAMT.053 (ISO 20022 XML) statements: booked entries only, one account and currency per file, a batch booking stays one line. Tested with made-up sample files only so far.

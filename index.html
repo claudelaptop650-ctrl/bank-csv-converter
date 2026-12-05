@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>Bank CSV to OFX / QIF converter (free, runs in your browser)</title>
-<meta name="description" content="Convert a bank or credit card CSV export to OFX, QIF or a clean CSV. Free, no sign-up, and your file is never uploaded.">
+<title>Bank CSV or CAMT.053 to OFX / QIF converter (free, runs in your browser)</title>
+<meta name="description" content="Convert a bank CSV export or CAMT.053 XML statement to OFX, QIF or a clean CSV. Free, no sign-up, and your file is never uploaded.">
 <style>
 body{font:16px/1.5 system-ui,sans-serif;max-width:52rem;margin:2rem auto;padding:0 1rem}
 label{display:inline-block;margin:.3rem 1rem .3rem 0} textarea{width:100%;height:6rem}
@@ -15,13 +15,14 @@ button{font-size:1rem;padding:.4rem .8rem;margin-right:.5rem} .warn{color:#a4000
 </style>
 </head>
 <body>
-<h1>Bank CSV to OFX / QIF converter</h1>
-<p>Turn a bank or credit card CSV export into a file your accounting software can import.
+<h1>Bank CSV / CAMT.053 to OFX / QIF converter</h1>
+<p>Turn a bank or credit card CSV export, or a CAMT.053 XML statement, into a file your accounting software can import.
 Free, no sign-up. <strong>Your file is read inside your browser and is not uploaded anywhere.</strong></p>
-<h2>1. Load your CSV</h2>
-<p><input type="file" id="file" accept=".csv,.txt,.tsv,text/csv" aria-label="CSV file"></p>
+<h2>1. Load your CSV or CAMT.053 file</h2>
+<p><input type="file" id="file" accept=".csv,.txt,.tsv,.xml,text/csv,text/xml" aria-label="CSV or CAMT.053 file"></p>
 <p><label for="paste">or paste it here:</label><br><textarea id="paste"></textarea></p>
 <p class="warn" id="fatal" role="alert"></p>
+<p id="camtnote" role="status"></p>
 <section id="setup" hidden>
 <h2>2. Check the columns</h2>
 <p><label>Header is on row <input type="number" id="header" min="1" value="1" style="width:4rem"></label></p>
@@ -47,6 +48,7 @@ Free, no sign-up. <strong>Your file is read inside your browser and is not uploa
 </section>
 <h2>Good to know</h2>
 <ul>
+<li>CAMT.053 support is new and has been tested with made-up sample files only, not with real bank exports. One account and currency per file; a batch booking stays one line.</li>
 <li>QIF dates are written month/day/year. If your program asks, choose that (in HomeBank, set "Date order" to m-d-y).</li>
 <li>This is not a QBO (Web Connect) generator; it writes plain OFX 1.02, QIF and CSV.</li>
 <li><a href="homebank.html">How to import into HomeBank</a></li>

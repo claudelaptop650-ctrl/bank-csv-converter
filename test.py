@@ -84,6 +84,37 @@ with sync_playwright() as p:
         pg.set_input_files('#file', files=[{'name': 'x.csv', 'mimeType': 'text/csv', 'buffer': body}])
         pg.wait_for_function("w => document.querySelector('#fatal').innerText.includes(w)", arg=word, timeout=5000)
         assert pg.is_hidden('#output')
+    def entry(amt, way, extra, sts='<Sts>BOOK</Sts>'):
+        return f'<Ntry><Amt Ccy="EUR">{amt}</Amt><CdtDbtInd>{way}</CdtDbtInd>{sts}<BookgDt><Dt>2026-03-04</Dt></BookgDt>{extra}</Ntry>'
+    def camt(*entries, ver='02', iban='DE00TEST', more=''):
+        return (f'<?xml version="1.0"?><Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.{ver}"><BkToCstmrStmt>'
+                f'<Stmt><Acct><Id><IBAN>{iban}</IBAN></Id></Acct><Bal><Tp><CdOrPrtry><Cd>CLBD</Cd></CdOrPrtry></Tp>'
+                f'<Amt Ccy="EUR">10.5</Amt><CdtDbtInd>DBIT</CdtDbtInd></Bal>{"".join(entries)}</Stmt>{more}</BkToCstmrStmt></Document>')
+    def feed(body):
+        pg.fill('#paste', '')
+        pg.fill('#paste', body)
+    one = '<NtryDtls><TxDtls><RltdPties><Dbtr><Nm>Me</Nm></Dbtr><Cdtr><Nm>Müller &amp; Co</Nm></Cdtr></RltdPties><RmtInf><Ustrd>Invoice 7</Ustrd></RmtInf></TxDtls></NtryDtls>'
+    v8 = one.replace('<Nm>Me</Nm>', '<Pty><Nm>Client AG</Nm></Pty>')
+    feed(camt(entry('1234.5', 'DBIT', one), entry('2000.00000', 'CRDT', v8, '<Sts><Cd>BOOK</Cd></Sts>'),
+              entry('9.00', 'DBIT', '', '<Sts>PDNG</Sts>'), entry('3', 'DBIT', '<AddtlNtryInf>Fee</AddtlNtryInf>')))
+    assert '3 transactions' in pg.inner_text('#summary'), pg.inner_text('body')
+    assert 'net 762.50' in pg.inner_text('#summary'), pg.inner_text('#summary')
+    shown = pg.inner_text('#preview')
+    assert all(w in shown for w in ('Müller & Co', 'Client AG', 'Invoice 7', 'Fee', '2026-03-04')), shown
+    assert '1 entry' in pg.inner_text('#camtnote')
+    assert pg.input_value('#currency') == 'EUR' and pg.input_value('#balance') == '-10.50'
+    with pg.expect_download() as d:
+        pg.click('#ofx')
+    out = pathlib.Path(d.value.path()).read_text()
+    assert '<CURDEF>EUR' in out and '-1234.50' in out and '-10.50' in out, out
+    feed(camt(entry('1.00', 'XXXX', '')) )
+    assert pg.is_disabled('#ofx')
+    feed(camt(entry('1.00', 'CRDT', ''), more='<Stmt><Acct><Id><IBAN>OTHER</IBAN></Id></Acct></Stmt>'))
+    assert 'more than one account' in pg.inner_text('#fatal') and pg.is_hidden('#output')
+    feed(camt(entry('1.00', 'CRDT', ''))[:-20])
+    assert 'damaged' in pg.inner_text('#fatal')
+    feed('Date,Amount\n2026-01-02,5.00\n')
+    assert pg.input_value('#currency') == 'USD' and pg.inner_text('#camtnote') == ''
     assert not errors, errors
     pg.set_viewport_size({'width': 900, 'height': 1100})
     pg.fill('#paste', SAMPLE)
