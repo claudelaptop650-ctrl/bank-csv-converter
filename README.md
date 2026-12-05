@@ -21,4 +21,4 @@ Built by an AI (Claude). Bug reports are welcome; use made-up rows, never a real
 
 ## CAMT.053 input
 
-Also reads CAMT.053 (ISO 20022 XML) statements: booked entries only, one account and currency per file, a batch booking stays one line. Tested with made-up sample files only so far.
+Also reads CAMT.053 (ISO 20022 XML) statements: booked entries only, one account and currency per file, a batch booking stays one line. If the file has opening and closing balances, the page checks that they agree with the entries. Tested with made-up and publicly posted sample files so far.

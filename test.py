@@ -107,6 +107,11 @@ with sync_playwright() as p:
         pg.click('#ofx')
     out = pathlib.Path(d.value.path()).read_text()
     assert '<CURDEF>EUR' in out and '-1234.50' in out and '-10.50' in out, out
+    assert 'balance' not in pg.inner_text('#camtnote'), 'no opening balance: claim nothing'
+    opening = lambda a: f'<Bal><Tp><CdOrPrtry><Cd>OPBD</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">{a}</Amt><CdtDbtInd>DBIT</CdtDbtInd></Bal>'
+    for amount, words in (('13.50', 'matches the closing'), ('13.51', 'does not match')):
+        feed(camt(entry('3.00', 'CRDT', '')).replace('<Bal>', opening(amount) + '<Bal>', 1))
+        assert words in pg.inner_text('#camtnote'), pg.inner_text('#camtnote')
     feed(camt(entry('1.00', 'XXXX', '')) )
     assert pg.is_disabled('#ofx')
     feed(camt(entry('1.00', 'CRDT', ''), more='<Stmt><Acct><Id><IBAN>OTHER</IBAN></Id></Acct></Stmt>'))

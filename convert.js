@@ -226,9 +226,18 @@
     const stmts = kids(at(doc.documentElement, 'BkToCstmrStmt'), 'Stmt');
     if (!stmts.length) throw new Error('Only CAMT.053 statements are supported (not CAMT.052 or CAMT.054).');
     const rows = [['Date', 'Amount', 'Payee', 'Memo']], accounts = new Set(), currencies = new Set();
-    let skipped = 0, closing = '';
+    let skipped = 0, closing = '', checked = 0, off = 0;
     for (const st of stmts) {
       accounts.add(val(st, 'Acct/Id/IBAN') || val(st, 'Acct/Id/Othr/Id'));
+      // Does opening balance + booked entries equal closing balance? Counted in integer cents.
+      const cents = el => Math.round(Number(val(el, 'Amt')) * 100) * (val(el, 'CdtDbtInd') === 'DBIT' ? -1 : 1);
+      const balance = code => kids(st, 'Bal').find(b => val(b, 'Tp/CdOrPrtry/Cd') === code);
+      const first = balance('OPBD') || balance('PRCD'), last = balance('CLBD');
+      if (first && last) {
+        const booked = kids(st, 'Ntry').filter(n => (val(n, 'Sts/Cd') || val(n, 'Sts') || 'BOOK') === 'BOOK');
+        const gap = cents(last) - cents(first) - booked.reduce((a, n) => a + cents(n), 0);
+        if (Number.isFinite(gap)) { checked++; if (gap !== 0) off++; }
+      }
       for (const bal of kids(st, 'Bal')) {
         if (val(bal, 'Tp/CdOrPrtry/Cd') === 'CLBD') closing = (val(bal, 'CdtDbtInd') === 'DBIT' ? '-' : '') + twoPlaces(val(bal, 'Amt'));
       }
@@ -254,7 +263,8 @@
       }
     }
     if (accounts.size > 1 || currencies.size > 1) throw new Error('This file holds more than one account or currency. Export one account at a time.');
-    return { rows, skipped, closing, currency: [...currencies][0] || '' };
+    const balanceCheck = off ? 'mismatch' : checked === stmts.length ? 'ok' : '';
+    return { rows, skipped, closing, balanceCheck, currency: [...currencies][0] || '' };
   }
   function twoPlaces(s) { // "5" -> "5.00", "1.50000" -> "1.50"; real extra precision is left to be rejected
     const m = /^(\d+)(?:\.(\d*?)0*)?$/.exec(s);

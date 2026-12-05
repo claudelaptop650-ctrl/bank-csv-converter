@@ -33,7 +33,9 @@
     $('currency').value = camt.currency;
     $('balance').value = camt.closing;
     $('camtnote').textContent = 'Read as a CAMT.053 statement.' +
-      (camt.skipped ? ` ${camt.skipped} entry(ies) not yet booked were left out.` : '');
+      (camt.skipped ? ` ${camt.skipped} entry(ies) not yet booked were left out.` : '') +
+      (camt.balanceCheck === 'ok' ? ' Opening balance plus entries matches the closing balance.' :
+       camt.balanceCheck === 'mismatch' ? ' WARNING: opening balance plus entries does not match the closing balance in this file. Check it against your statement before importing.' : '');
     render();
   }
   function headerIndex() { return Math.max(0, Math.min(rows.length - 2, (Number($('header').value) || 1) - 1)); }
