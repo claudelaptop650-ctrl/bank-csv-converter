@@ -11,8 +11,9 @@ No sign-up, no upload; the page's Content Security Policy blocks it from making 
 - Lists unreadable rows and will not drop them without your consent
 - Stable transaction IDs, so re-importing an overlapping OFX export can be de-duplicated by your software
 
-OFX output was checked with `ofxparse`, `ofxtools` and `libofx` (`ofxdump`), QIF with `quiffen`. It has not been tested by importing into
-every accounting program, and it does not make QBO files. No warranty: compare totals with your statement.
+OFX output was checked with `ofxparse`, `ofxtools` and `libofx`, QIF with `quiffen`. Both OFX and QIF import
+previews were also tried in HomeBank 5.8.6 with a two-row sample (for QIF, set the date order to m-d-y there).
+Other accounting programs have not been tried, and it does not make QBO files. No warranty: compare totals with your statement.
 
 To run offline, download the repo and open `index.html`. Tests: `python test.py` (Playwright and Chrome).
 
