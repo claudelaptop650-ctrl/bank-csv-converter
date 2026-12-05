@@ -21,6 +21,11 @@ UNIT = r'''() => {
  eq('name', B.parseDate('05 Mar 2026',''), '2026-03-05');
  const monzo = B.guessColumns('Transaction ID,Date,Time,Type,Name,Emoji,Category,Amount,Currency,Local amount,Local currency,Notes and #tags,Address,Receipt,Description'.split(','));
  eq('monzo columns', [monzo.date, monzo.amount, monzo.payee, monzo.memo], [1, 7, 4, 11]);
+ const pp = '"Date","Time","TimeZone","Name","Type","Status","Currency","Gross","Fee","Net","Balance Impact"';
+ const ph = B.parseCSV(pp, ',');
+ eq('paypal header', B.detectHeaderRow(ph), 0);
+ const pc = B.guessColumns(ph[0]);
+ eq('paypal columns', [pc.date, pc.amount, pc.payee], [0, 9, 3]);
  eq('bad day', B.parseDate('31/02/2026','DMY'), null);
  eq('ambiguous order', B.detectDateOrder(['01/02/2026','03/04/2026']), '');
  eq('order', B.detectDateOrder(['01/02/2026','25/04/2026']), 'DMY');
@@ -55,6 +60,10 @@ with sync_playwright() as p:
     pg.goto(f'http://127.0.0.1:{srv.server_port}/index.html')
     fails = pg.evaluate(UNIT)
     assert not fails, fails
+    pg.fill('#paste', 'Date,Name,Status,Currency,Gross,Fee,Net,Balance Impact\n25/01/2026,Buyer,Completed,GBP,10.00,-0.50,9.50,Credit\n26/01/2026,Hold,Completed,GBP,5.00,0.00,5.00,Memo\n')
+    note = pg.inner_text('#extrawarn')
+    assert 'after fees' in note and 'NOT added' not in note and '"Memo"' in note, note
+    assert 'net 14.50' in pg.inner_text('#summary')
     pg.fill('#paste', SAMPLE)
     assert pg.input_value('#header') == '2'
     assert '2 transactions' in pg.inner_text('#summary'), pg.inner_text('#output')

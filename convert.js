@@ -40,7 +40,7 @@
   function detectHeaderRow(rows) {
     for (let i = 0; i < Math.min(rows.length, 25); i++) {
       const j = rows[i].join('|').toLowerCase();
-      if (/date|datum|fecha|buchungstag/.test(j) && /amount|debit|credit|money|paid|betrag|importe|montant|value|bedrag/.test(j)) return i;
+      if (/date|datum|fecha|buchungstag/.test(j) && /amount|debit|credit|money|paid|betrag|importe|montant|value|bedrag|gross.*fee.*net/.test(j)) return i;
     }
     return 0;
   }
@@ -51,7 +51,9 @@
       for (const re of res) { const i = h.findIndex(x => re.test(x)); if (i >= 0) return i; }
       return -1;
     };
-    const amount = find(/^amount/, /amount|betrag|importe|montant|bedrag/);
+    let amount = find(/^amount/, /amount|betrag|importe|montant|bedrag/);
+    // PayPal-style Gross / Fee / Net: Net is what moved the balance.
+    if (amount < 0 && find(/^gross$/) >= 0 && find(/^fee$/) >= 0) amount = find(/^net$/);
     const payee = find(/payee|merchant|counterparty|empfänger|beguenstigter|begünstigter|^naam|^name$/, /description|narrative|details|libellé|concepto|verwendungszweck/, /name|reference/);
     // With a separate payee column, the description is still worth keeping.
     let memo = find(/memo|notes|mededelingen/);

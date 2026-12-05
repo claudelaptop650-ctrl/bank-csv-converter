@@ -86,7 +86,11 @@
       const values = data.map(r => (r[i] || '').trim());
       if (/^(status|state)$/i.test(h) && values.some(v => /pending|declined|reverted|failed|cancell?ed|rejected/i.test(v)))
         warn.push(`Warning: the "${h}" column marks some rows as pending, declined or similar. They are NOT left out; remove them from the file first if they did not happen.`);
+      if (/^balance impact$/i.test(h) && values.some(v => /^memo$/i.test(v)))
+        warn.push(`Warning: rows marked "Memo" in the "${h}" column do not change the balance. They are NOT left out; remove them from the file first.`);
       if (/^fees?$/i.test(h) && values.some(v => /[1-9]/.test(v)))
+        if (c.amount >= 0 && /^net$/i.test(head[c.amount])) warn.push('Note: the "Net" column is used, so amounts are after fees; fees are not listed separately.');
+        else
         warn.push(`Warning: the "${h}" column has non-zero values. Fees are NOT added to the amounts.`);
     });
     $('extrawarn').textContent = tx.length ? warn.join(' ') : '';
