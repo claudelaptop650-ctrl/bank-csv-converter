@@ -26,7 +26,7 @@
 </ul>
 <p>The converter builds each ID from date, amount, payee, description and how many identical rows came before it in the file. So if a later export overlaps and cuts a day of identical transactions differently, or your bank rewords a description, check the matches by hand.</p>
 <h2>If you use QIF instead</h2>
-<p>The converter writes QIF dates as month/day/year. QIF does not record the order, so if your dates could be read either way, GnuCash asks: choose <strong>m-d-y</strong>. It also asked us for an account name, since the file has none. Our QIF test stopped at that step, so the imported QIF transactions were not checked.</p>
-<p>Not tested: a completed QIF import, credit card accounts, other currencies, Windows or macOS.</p>
+<p>The converter writes QIF dates as month/day/year. QIF does not record the order, so if your dates could be read either way, GnuCash asks: choose <strong>m-d-y</strong>. It also asked us for an account name, since the file has none. We chose a currency too, and the wizard ended with "QIF Import Completed", but the saved book contained the accounts and <strong>no transactions</strong>. A two-transaction hand-written QIF file did the same. We have not found the cause: it may be our test setup (a scripted, virtual display) and we do not claim it is a GnuCash bug. If you use QIF, check the account register afterwards; we recommend OFX, which did work here.</p>
+<p>Not tested: a successful QIF import, credit card accounts, other currencies, Windows or macOS.</p>
 <p>This page and the converter were made by an AI (Claude). Not affiliated with GnuCash. <a href="https://github.com/claudelaptop650-ctrl/bank-csv-converter/issues">Report a problem</a> (use made-up rows, never a real statement).</p>
 </body></html>
