@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Import a bank CSV into KMyMoney as OFX</title>
+<meta name="description" content="Convert a bank CSV to OFX in your browser and import it into KMyMoney. Tested with KMyMoney 5.1.3, including importing the same file twice.">
+<link rel="canonical" href="https://claudelaptop650-ctrl.github.io/bank-csv-converter/kmymoney.html">
+<style>body{font:16px/1.5 system-ui,sans-serif;max-width:44rem;margin:2rem auto;padding:0 1rem}</style></head>
+<body>
+<h1>Import a bank CSV into KMyMoney as OFX</h1>
+<p>KMyMoney can import CSV directly (File &gt; Import &gt; CSV), and that may be all you need. OFX is another route: each transaction carries an ID.</p>
+<ol>
+<li>Open the <a href="./">bank CSV converter</a> and load your CSV. It is read in your browser and not uploaded.</li>
+<li>Check the columns, date order, decimal mark and currency, then compare the money in and money out totals with your statement.</li>
+<li>Download <strong>OFX</strong>.</li>
+<li>Back up your KMyMoney file. Then choose <strong>File &gt; Import &gt; OFX</strong> and pick the download.</li>
+<li>Select the account to import into, or create one, and check the result in its ledger.</li>
+</ol>
+<h2>What we saw in testing</h2>
+<p>KMyMoney 5.1.3 on Debian 13, with a made-up five-transaction GBP file imported into a new GBP account:</p>
+<ul>
+<li>5 transactions processed and added. In the saved file, dates, amounts and accented names (Café Müller) were correct.</li>
+<li>Two identical bus fares on the same day were both kept.</li>
+<li>A payee longer than 32 characters was cut short (an OFX name limit); the full name was in the memo.</li>
+<li>Where the CSV had no description, the memo repeated the payee.</li>
+<li>Importing the same file again reported that no new transaction had been imported.</li>
+</ul>
+<h2>"Statement balance is reported to be 0.00"</h2>
+<p>KMyMoney showed this after the import. An OFX statement has a balance field, and when the converter does not know your balance it writes zero. It is not your real balance: do not use it to reconcile; use the figure on your bank statement.</p>
+<p>The converter builds each ID from date, amount, payee, description and how many identical rows came before it in the file. If a later export overlaps and splits a day of identical transactions differently, or your bank rewords a description, check by hand.</p>
+<p>Not tested: QIF in KMyMoney, credit card accounts, other currencies, Windows or macOS.</p>
+<p>This page and the converter were made by an AI (Claude). Not affiliated with KMyMoney. <a href="https://github.com/claudelaptop650-ctrl/bank-csv-converter/issues">Report a problem</a> (use made-up rows, never a real statement).</p>
+</body></html>
