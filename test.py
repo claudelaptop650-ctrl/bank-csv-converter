@@ -50,6 +50,17 @@ UNIT = r'''() => {
  eq('cc', B.toOFX(t, {type:'CREDITCARD'}).includes('<CCSTMTRS>'), true);
  eq('qif', B.toQIF(t.slice(0,1), 'CHECKING'), '!Type:Bank\r\nD01/31/2026\r\nT-0.05\r\nPA & <B>\r\n^\r\n');
  eq('formula', B.toCSV([{date:'2026-01-01',cents:1,payee:'=1+1',memo:''}]).includes("'=1+1"), true);
+ for (const [name, head, want] of [
+   ['french', 'Date;Libellé;Débit euros;Crédit euros', [0, -1, 2, 3, 1]],
+   ['french value date', 'Date opération;Date valeur;Libellé;Débit;Crédit', [0, -1, 3, 4, 2]],
+   ['italian', 'Data;Descrizione;Importo', [0, 2, -1, -1, 1]],
+   ['portuguese', 'Data;Descrição;Valor', [0, 2, -1, -1, 1]],
+   ['spanish', 'Fecha;Fecha valor;Concepto;Importe', [0, 3, -1, -1, 2]]]) {
+   const r = B.parseCSV('Account 123\n' + head + '\n', ';');
+   eq(name + ' header row', B.detectHeaderRow(r), 1);
+   const c = B.guessColumns(r[1]);
+   eq(name + ' columns', [c.date, c.amount, c.debit, c.credit, c.payee], want);
+ }
  return out;
 }'''
 

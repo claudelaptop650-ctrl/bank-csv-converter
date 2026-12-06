@@ -37,30 +37,32 @@
     }
     return best;
   }
+  // Lower case without accents, so "Débit" matches "debit".
+  const fold = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   function detectHeaderRow(rows) {
     for (let i = 0; i < Math.min(rows.length, 25); i++) {
-      const j = rows[i].join('|').toLowerCase();
-      if (/date|datum|fecha|buchungstag/.test(j) && /amount|debit|credit|money|paid|betrag|importe|montant|value|bedrag|gross.*fee.*net/.test(j)) return i;
+      const j = fold(rows[i].join('|'));
+      if (/date|datum|fecha|buchungstag|(^|\|)data(\||\b)/.test(j) && /amount|debit|credit|money|paid|betrag|importe|importo|montant|valor|value|bedrag|gross.*fee.*net/.test(j)) return i;
     }
     return 0;
   }
   function guessColumns(header) {
-    const h = header.map(x => x.toLowerCase());
+    const h = header.map(fold);
     const ind = /debit.?\/.?credit|credit.?\/.?debit|dr.?\/.?cr|cr.?\/.?dr|indicator/;
     const find = (...res) => {
       for (const re of res) { const i = h.findIndex(x => re.test(x)); if (i >= 0) return i; }
       return -1;
     };
-    let amount = find(/^amount/, /amount|betrag|importe|montant|bedrag/);
+    let amount = find(/^amount/, /amount|betrag|importe|importo|montant|bedrag/, /^valor( ?\(.*)?$/);
     // PayPal-style Gross / Fee / Net: Net is what moved the balance.
     if (amount < 0 && find(/^gross$/) >= 0 && find(/^fee$/) >= 0) amount = find(/^net$/);
-    const payee = find(/payee|merchant|counterparty|empfänger|beguenstigter|begünstigter|^naam|^name$/, /description|narrative|details|libellé|concepto|verwendungszweck/, /name|reference/);
+    const payee = find(/payee|merchant|counterparty|empfanger|beguenstigter|begunstigter|^naam|^name$/, /description|narrative|details|libelle|concepto|descrizione|descricao|verwendungszweck/, /name|reference/);
     // With a separate payee column, the description is still worth keeping.
     let memo = find(/memo|notes|mededelingen/);
-    if (memo < 0) memo = h.findIndex((x, i) => i !== payee && /^(description|narrative|details|libellé|concepto|verwendungszweck)$/.test(x));
+    if (memo < 0) memo = h.findIndex((x, i) => i !== payee && /^(description|narrative|details|libelle|concepto|descrizione|descricao|verwendungszweck)$/.test(x));
     if (memo < 0) memo = find(/^reference/);
     return {
-      date: find(/transaction date/, /^date/, /date|datum|fecha|buchungstag/),
+      date: find(/transaction date/, /^date/, /date|datum|fecha|buchungstag/, /^data( |$)/),
       amount: amount,
       debit: amount >= 0 ? -1 : find(/debit|money out|paid out|withdrawal/),
       credit: amount >= 0 ? -1 : find(/credit|money in|paid in|deposit/),
