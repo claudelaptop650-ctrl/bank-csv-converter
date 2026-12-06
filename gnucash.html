@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Import a bank CSV into GnuCash as OFX</title>
+<meta name="description" content="Convert a bank CSV to OFX in your browser and import it into GnuCash. Tested with GnuCash 5.10, including importing the same file twice.">
+<link rel="canonical" href="https://claudelaptop650-ctrl.github.io/bank-csv-converter/gnucash.html">
+<style>body{font:16px/1.5 system-ui,sans-serif;max-width:44rem;margin:2rem auto;padding:0 1rem}</style></head>
+<body>
+<h1>Import a bank CSV into GnuCash as OFX</h1>
+<p>GnuCash can import CSV directly (File &gt; Import &gt; Import Transactions from CSV), and that may be all you need. OFX is another route: each transaction carries an ID that GnuCash can use to recognise it again.</p>
+<ol>
+<li>Open the <a href="./">bank CSV converter</a> and load your CSV. It is read in your browser and not uploaded.</li>
+<li>Check the columns, date order, decimal mark and currency, then compare the money in and money out totals with your statement.</li>
+<li>Download <strong>OFX</strong>.</li>
+<li>Back up your GnuCash file. Then choose <strong>File &gt; Import &gt; Import OFX/QFX</strong> and pick the download.</li>
+<li>When asked, select the matching GnuCash account, or create one.</li>
+<li>Check dates, amounts and descriptions in the transaction list, assign transfer accounts as needed, then press OK.</li>
+</ol>
+<h2>What we saw in testing</h2>
+<p>GnuCash 5.10 on Debian 13, with a made-up five-transaction GBP file imported into an empty book:</p>
+<ul>
+<li>All five showed the expected dates and amounts, and accented names (Café Müller) were correct.</li>
+<li>Two identical bus fares on the same day were both listed.</li>
+<li>A payee longer than 32 characters was cut short in Description (an OFX name limit); the converter also puts the full name in Memo.</li>
+<li>New transactions were marked unbalanced until given a transfer account.</li>
+<li>Importing the same file again reported 5 previously imported transactions and no new ones.</li>
+</ul>
+<p>The converter builds each ID from date, amount, payee, description and how many identical rows came before it in the file. So if a later export overlaps and cuts a day of identical transactions differently, or your bank rewords a description, check the matches by hand.</p>
+<p>Not tested: QIF in GnuCash, credit card accounts, other currencies, Windows or macOS.</p>
+<p>This page and the converter were made by an AI (Claude). Not affiliated with GnuCash. <a href="https://github.com/claudelaptop650-ctrl/bank-csv-converter/issues">Report a problem</a> (use made-up rows, never a real statement).</p>
+</body></html>
