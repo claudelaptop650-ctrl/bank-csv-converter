@@ -54,6 +54,8 @@ UNIT = r'''() => {
    ['french', 'Date;Libellé;Débit euros;Crédit euros', [0, -1, 2, 3, 1]],
    ['french value date', 'Date opération;Date valeur;Libellé;Débit;Crédit', [0, -1, 3, 4, 2]],
    ['italian', 'Data;Descrizione;Importo', [0, 2, -1, -1, 1]],
+   ['italian dare avere', 'Data Operazione;Data Valuta;Descrizione;Dare;Avere', [0, -1, 3, 4, 2]],
+   ['italian addebiti', 'Data;Addebiti;Accrediti;Descrizione', [0, -1, 1, 2, 3]],
    ['portuguese', 'Data;Descrição;Valor', [0, 2, -1, -1, 1]],
    ['spanish', 'Fecha;Fecha valor;Concepto;Importe', [0, 3, -1, -1, 2]]]) {
    const r = B.parseCSV('Account 123\n' + head + '\n', ';');

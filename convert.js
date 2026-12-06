@@ -42,7 +42,7 @@
   function detectHeaderRow(rows) {
     for (let i = 0; i < Math.min(rows.length, 25); i++) {
       const j = fold(rows[i].join('|'));
-      if (/date|datum|fecha|buchungstag|(^|\|)data(\||\b)/.test(j) && /amount|debit|credit|money|paid|betrag|importe|importo|montant|valor|value|bedrag|gross.*fee.*net/.test(j)) return i;
+      if (/date|datum|fecha|buchungstag|(^|\|)data(\||\b)/.test(j) && /amount|debit|credit|money|paid|betrag|importe|importo|montant|valor|value|bedrag|dare.*avere|addebit|gross.*fee.*net/.test(j)) return i;
     }
     return 0;
   }
@@ -64,8 +64,8 @@
     return {
       date: find(/transaction date/, /^date/, /date|datum|fecha|buchungstag/, /^data( |$)/),
       amount: amount,
-      debit: amount >= 0 ? -1 : find(/debit|money out|paid out|withdrawal/),
-      credit: amount >= 0 ? -1 : find(/credit|money in|paid in|deposit/),
+      debit: amount >= 0 ? -1 : find(/debit|money out|paid out|withdrawal|^dare\b|^addebit/),
+      credit: amount >= 0 ? -1 : find(/credit|money in|paid in|deposit|^avere\b|^accredit/),
       direction: amount >= 0 ? find(/debit.?\/.?credit|credit.?\/.?debit|dr.?\/.?cr|cr.?\/.?dr|indicator|^af.?bij$/) : -1,
       payee, memo
     };

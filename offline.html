@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Py4nWZ43mmUgDFVMkd/Rq5C/ObiDcXMmSNRG4OwerGA=' 'sha256-hNo1yxKxPAufFQ0lRjj+uvFSX4DIj+LmchBhiT4VuVY='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-TSmVQh6wy/UqcCEwU8/7xeH/4p4hVatzXc3mVtddqWE=' 'sha256-hNo1yxKxPAufFQ0lRjj+uvFSX4DIj+LmchBhiT4VuVY='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>Bank CSV, CAMT.053 or MT940 to OFX / QIF converter (free, runs in your browser)</title>
 <meta name="description" content="Convert a bank CSV export or CAMT.053 XML statement to OFX, QIF or a clean CSV. Free, no sign-up, and your file is never uploaded.">
 <style>
@@ -108,7 +108,7 @@ Free, no sign-up. <strong>Your file is read inside your browser and is not uploa
   function detectHeaderRow(rows) {
     for (let i = 0; i < Math.min(rows.length, 25); i++) {
       const j = fold(rows[i].join('|'));
-      if (/date|datum|fecha|buchungstag|(^|\|)data(\||\b)/.test(j) && /amount|debit|credit|money|paid|betrag|importe|importo|montant|valor|value|bedrag|gross.*fee.*net/.test(j)) return i;
+      if (/date|datum|fecha|buchungstag|(^|\|)data(\||\b)/.test(j) && /amount|debit|credit|money|paid|betrag|importe|importo|montant|valor|value|bedrag|dare.*avere|addebit|gross.*fee.*net/.test(j)) return i;
     }
     return 0;
   }
@@ -130,8 +130,8 @@ Free, no sign-up. <strong>Your file is read inside your browser and is not uploa
     return {
       date: find(/transaction date/, /^date/, /date|datum|fecha|buchungstag/, /^data( |$)/),
       amount: amount,
-      debit: amount >= 0 ? -1 : find(/debit|money out|paid out|withdrawal/),
-      credit: amount >= 0 ? -1 : find(/credit|money in|paid in|deposit/),
+      debit: amount >= 0 ? -1 : find(/debit|money out|paid out|withdrawal|^dare\b|^addebit/),
+      credit: amount >= 0 ? -1 : find(/credit|money in|paid in|deposit|^avere\b|^accredit/),
       direction: amount >= 0 ? find(/debit.?\/.?credit|credit.?\/.?debit|dr.?\/.?cr|cr.?\/.?dr|indicator|^af.?bij$/) : -1,
       payee, memo
     };
