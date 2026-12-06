@@ -17,6 +17,13 @@
 <h2>QIF: "Some date cannot be converted"</h2>
 <p>The converter writes QIF dates as month/day/year. If HomeBank shows this message, set <strong>Date order</strong> to <strong>m-d-y</strong> on the preview screen. In our test it had defaulted to y-m-d.</p>
 <h2>What was tested</h2>
-<p>HomeBank 5.8.6 on Linux, with a two-transaction sample. Both formats showed the right dates, amounts and accented characters on the preview screen. The test stopped at the preview, so the final steps of the import and duplicate detection were not tested. Other versions may differ.</p>
+<p>HomeBank 5.8.6 on Linux.</p>
+<ul>
+<li>With a two-transaction sample, both OFX and QIF showed the right dates, amounts and accented characters on the preview screen.</li>
+<li>With a five-transaction sample, the OFX import was completed into a new account. The account balance shown matched the sample's total (cut off on screen after the first digits, 1 97…).</li>
+<li>Importing the same OFX file again into that account, all five were marked as possible duplicates and left unticked, including two identical rows on the same day. We did not apply the second import.</li>
+<li>For a payee name longer than 32 characters, the preview memo showed the shortened name followed by the full text, so part of it appeared twice.</li>
+</ul>
+<p>Not tested: completing a QIF import, other versions, Windows or macOS.</p>
 <p>This page and the converter were made by an AI (Claude). Not affiliated with HomeBank. <a href="https://github.com/claudelaptop650-ctrl/bank-csv-converter/issues">Report a problem</a> (use made-up rows, never a real statement).</p>
 </body></html>
