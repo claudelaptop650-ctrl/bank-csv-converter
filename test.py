@@ -26,6 +26,10 @@ UNIT = r'''() => {
  eq('paypal header', B.detectHeaderRow(ph), 0);
  const pc = B.guessColumns(ph[0]);
  eq('paypal columns', [pc.date, pc.amount, pc.payee], [0, 9, 3]);
+ for (const s of ['05-Mar-2026','05-Mar-26','5-March-2026','05/03/2026, 10:15']) eq('date ' + s, B.parseDate(s,'DMY'), '2026-03-05');
+ for (const [s, d, w] of [['1’234.50','.',123450],['12.5000','.',1250],['1.000','.',null],['R$ 1.234,56',',',123456],['-R$5,00',',',-500],
+   ['CHF-5.00','.',-500],['-EUR1.00','.',-100],['1.00EUR','.',100],['ABCD1','.',null],['1ABCD','.',null]])
+   eq('amount ' + s, B.parseAmount(s, d), w);
  eq('bad day', B.parseDate('31/02/2026','DMY'), null);
  eq('ambiguous order', B.detectDateOrder(['01/02/2026','03/04/2026']), '');
  eq('order', B.detectDateOrder(['01/02/2026','25/04/2026']), 'DMY');

@@ -71,11 +71,11 @@
   const MONTHS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
   // order: 'DMY' | 'MDY' | 'YMD'. Returns 'YYYY-MM-DD' or null.
   function parseDate(s, order) {
-    s = String(s).trim().replace(/[ T]\d{1,2}:\d{2}.*$/, '');
+    s = String(s).trim().replace(/(?:,\s*|\s+|T)\d{1,2}:\d{2}.*$/, '');
     let y, m, d, x;
     if ((x = s.match(/^(\d{4})(\d{2})(\d{2})$/))) [, y, m, d] = x;
     else if ((x = s.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})$/))) [, y, m, d] = x;
-    else if ((x = s.match(/^(\d{1,2})[ -]([A-Za-z]{3,9})[ -,]+(\d{2}|\d{4})$/))) { d = x[1]; m = MONTHS.indexOf(x[2].slice(0, 3).toLowerCase()) + 1; y = x[3]; }
+    else if ((x = s.match(/^(\d{1,2})[ \-]([A-Za-z]{3,9})[ ,\-]+(\d{2}|\d{4})$/))) { d = x[1]; m = MONTHS.indexOf(x[2].slice(0, 3).toLowerCase()) + 1; y = x[3]; }
     else if ((x = s.match(/^([A-Za-z]{3,9}) (\d{1,2}),? (\d{4})$/))) { m = MONTHS.indexOf(x[1].slice(0, 3).toLowerCase()) + 1; d = x[2]; y = x[3]; }
     else if ((x = s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2}|\d{4})$/))) {
       if (order === 'DMY') [, d, m, y] = x; else if (order === 'MDY') [, m, d, y] = x; else return null;
@@ -125,11 +125,11 @@
     let sign = 1;
     if (/^\(.*\)$/.test(s)) { sign = -1; s = s.slice(1, -1); }
     if (/\bDR$/i.test(s)) sign = -1;
-    s = s.replace(/\s*(CR|DR)$/i, '').replace(/^[A-Z]{3}\s+|\s+[A-Z]{3}$/g, '').replace(/[$£€¥₹\s' ]/g, '');
+    s = s.replace(/\s*(CR|DR)$/i, '').replace(/^([+-]?)(?:[A-Z]{3}(?![A-Za-z])|(?:R|A|C|S|NZ|HK|US)(?=\$))|(?<![A-Za-z])[A-Z]{3}$/g, '$1').replace(/[$£€¥₹\s'’]/g, '');
     if (/^-|-$/.test(s)) sign = -1;
     s = s.replace(/^[+-]|-$/g, '');
     const th = dec === ',' ? '\\.' : ',', dp = dec === ',' ? ',' : '\\.';
-    const re = new RegExp(`^(\\d{1,3}(${th}\\d{2,3})+|\\d*)(${dp}\\d{0,2})?$`);
+    const re = new RegExp(`^(\\d{1,3}(${th}\\d{2,3})+|\\d*)(${dp}(\\d{2}00+|\\d{0,2}))?$`);
     if (!re.test(s) || !/\d/.test(s)) return null;
     const [i, f = ''] = s.split(dec === ',' ? ',' : '.').map((p, n) => n === 0 ? p.replace(/[.,]/g, '') : p);
     return sign * (Number(i || 0) * 100 + Number((f + '00').slice(0, 2)));
