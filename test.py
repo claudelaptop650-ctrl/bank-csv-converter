@@ -19,6 +19,14 @@ UNIT = r'''() => {
  eq('dmy', B.parseDate('31/01/2026','DMY'), '2026-01-31');
  eq('mdy', B.parseDate('1/31/26','MDY'), '2026-01-31');
  eq('name', B.parseDate('05 Mar 2026',''), '2026-03-05');
+ for (const [n, h, w] of [['spanish', 'Fecha;Concepto;Cargo;Abono', [0, -1, 2, 3, 1]], ['soll haben', 'Buchungstag;Verwendungszweck;Soll;Haben', [0, -1, 2, 3, 1]],
+   ['swedish', 'Bokföringsdag;Belopp;Mottagare;Rubrik', [0, 1, -1, -1, 2]]]) {
+   const r = B.parseCSV(h, ';'), c = B.guessColumns(r[0]);
+   eq(n + ' header', B.detectHeaderRow([['Konto','1'], r[0]]), 1);
+   eq(n + ' columns', [c.date, c.amount, c.debit, c.credit, c.payee], w);
+ }
+ const sh = B.guessColumns(['Buchungstag','Betrag','Soll/Haben']);
+ eq('soll/haben mark', B.toTransactions([['01.02.2026','5,00','S'], ['02.02.2026','7,00','H']], { cols: sh, dateOrder: 'DMY', decimal: ',' }).tx.map(t => t.cents), [-500, 700]);
  const monzo = B.guessColumns('Transaction ID,Date,Time,Type,Name,Emoji,Category,Amount,Currency,Local amount,Local currency,Notes and #tags,Address,Receipt,Description'.split(','));
  eq('monzo columns', [monzo.date, monzo.amount, monzo.payee, monzo.memo], [1, 7, 4, 11]);
  const pp = '"Date","Time","TimeZone","Name","Type","Status","Currency","Gross","Fee","Net","Balance Impact"';

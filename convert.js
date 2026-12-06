@@ -42,7 +42,7 @@
   function detectHeaderRow(rows) {
     for (let i = 0; i < Math.min(rows.length, 25); i++) {
       const j = fold(rows[i].join('|'));
-      if (/date|datum|fecha|buchungstag|(^|\|)data(\||\b)/.test(j) && /amount|debit|credit|money|paid|betrag|importe|importo|montant|valor|value|bedrag|dare.*avere|addebit|gross.*fee.*net/.test(j)) return i;
+      if (/date|datum|fecha|buchungstag|bokforingsdag|(^|\|)data(\||\b)/.test(j) && /amount|debit|credit|money|paid|betrag|importe|importo|montant|valor|value|bedrag|belopp|cargo.*abono|soll.*haben|dare.*avere|addebit|gross.*fee.*net/.test(j)) return i;
     }
     return 0;
   }
@@ -53,20 +53,20 @@
       for (const re of res) { const i = h.findIndex(x => re.test(x)); if (i >= 0) return i; }
       return -1;
     };
-    let amount = find(/^amount/, /amount|betrag|importe|importo|montant|bedrag/, /^valor( ?\(.*)?$/);
+    let amount = find(/^amount/, /amount|betrag|importe|importo|montant|bedrag|^belopp/, /^valor( ?\(.*)?$/);
     // PayPal-style Gross / Fee / Net: Net is what moved the balance.
     if (amount < 0 && find(/^gross$/) >= 0 && find(/^fee$/) >= 0) amount = find(/^net$/);
-    const payee = find(/payee|merchant|counterparty|empfanger|beguenstigter|begunstigter|^naam|^name$/, /description|narrative|details|libelle|concepto|descrizione|descricao|verwendungszweck/, /name|reference/);
+    const payee = find(/payee|merchant|counterparty|empfanger|beguenstigter|begunstigter|^naam|^name$|^mottagare/, /description|narrative|details|libelle|concepto|descrizione|descricao|verwendungszweck|^rubrik/, /name|reference/);
     // With a separate payee column, the description is still worth keeping.
     let memo = find(/memo|notes|mededelingen/);
     if (memo < 0) memo = h.findIndex((x, i) => i !== payee && /^(description|narrative|details|libelle|concepto|descrizione|descricao|verwendungszweck)$/.test(x));
     if (memo < 0) memo = find(/^reference/);
     return {
-      date: find(/transaction date/, /^date/, /date|datum|fecha|buchungstag/, /^data( |$)/),
+      date: find(/transaction date/, /^date/, /date|datum|fecha|buchungstag|bokforingsdag/, /^data( |$)/),
       amount: amount,
-      debit: amount >= 0 ? -1 : find(/debit|money out|paid out|withdrawal|^dare\b|^addebit/),
-      credit: amount >= 0 ? -1 : find(/credit|money in|paid in|deposit|^avere\b|^accredit/),
-      direction: amount >= 0 ? find(/debit.?\/.?credit|credit.?\/.?debit|dr.?\/.?cr|cr.?\/.?dr|indicator|^af.?bij$/) : -1,
+      debit: amount >= 0 ? -1 : find(/debit|money out|paid out|withdrawal|^dare\b|^addebit|^cargos?\b|^soll$/),
+      credit: amount >= 0 ? -1 : find(/credit|money in|paid in|deposit|^avere\b|^accredit|^abonos?\b|^haben$/),
+      direction: amount >= 0 ? find(/debit.?\/.?credit|credit.?\/.?debit|dr.?\/.?cr|cr.?\/.?dr|indicator|^af.?bij$|^soll ?\/ ?haben|^s ?\/ ?h$/) : -1,
       payee, memo
     };
   }
@@ -156,8 +156,8 @@
       let why = '';
       if (c.direction >= 0 && cents !== null) {
         const w = get(c.direction).toLowerCase().replace(/\./g, '');
-        if (/^(d|dr|db|dbit|debit|af)$/.test(w)) cents = -Math.abs(cents);
-        else if (/^(c|cr|crdt|credit|bij)$/.test(w)) cents = Math.abs(cents);
+        if (/^(d|dr|db|dbit|debit|af|s|soll)$/.test(w)) cents = -Math.abs(cents);
+        else if (/^(c|cr|crdt|credit|bij|h|haben)$/.test(w)) cents = Math.abs(cents);
         else { cents = null; why = 'unrecognised debit/credit mark'; }
       }
       if (!date || cents === null) {
